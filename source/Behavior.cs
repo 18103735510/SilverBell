@@ -37,15 +37,13 @@ partial class Dragon{
   selected="test";used=81;cap=100;Snapshot();Require(readings[5].Text.Contains("81%"),"panel");
   used=92;Snapshot();Require(readings[5].Text.Contains("92%"),"live");
   Follow("");Snapshot();Require(note==""&&cap==0&&rates.Count==0&&!readings[5].Text.Contains("92%"),"chat reset");
-  Require(System.Reflection.Assembly.GetExecutingAssembly().GetManifestResourceNames().Contains("orig3"),"full body present");
   foreach(float dpi in new[]{1f,1.5f}){
-   scale=dpi;originals.Clear();surfaceKey="";
+   scale=dpi;surfaceKey="";
    using(var sheetTest=new Bitmap(Px(180)*4,Px(198)*2))using(var g=Graphics.FromImage(sheetTest)){
     g.Clear(dpi==1?Color.White:Color.FromArgb(41,36,56));
     int i=0;
     foreach(int state in new[]{0,1,10,14}){
      reaction=new CelTiming(new[]{13},new[]{90});reactAt=0;
-     if(state<2)Require(cels.Render(sheet,state,750,scale).Width==Px(180),"DPI canvas");
      sample=state;entry=-10000;SetDragTest(513,80,90);SetDragTest(512,102,90);
      Require(moved&&drag&&pressedFace==state,"drag start");
      sample=-1;Require(State(750)==13,"drag mode");
@@ -53,12 +51,9 @@ partial class Dragon{
       sample=state;
       using(var before=Effects(750,9000)){
        g.DrawImageUnscaled(before,i*Px(180),0);g.DrawImageUnscaled(after,i*Px(180),Px(198));
-       Require(originals.ContainsKey(3)&&originals[3][0].bounds.Height>950,"full character");
-       int feet=0;
-       for(int x=Px(74);x<Px(104);x++)for(int y=Px(152);y<Px(164);y++)if(after.GetPixel(x,y).A>150)feet++;
-       Require(feet>35,"feet visible");
-       for(int x=Px(28);x<Px(37);x++)for(int y=Px(50);y<Px(110);y++)
-        Require(after.GetPixel(x,y).A<10,"no rain on left");
+       Require(after.Size==PetSize&&before.Size==PetSize,"drag canvas");
+       long token;int fallback;
+       Require(ActionName(13,lifted+125,out token,out fallback)=="drag"&&token==lifted&&fallback==0,"drag static fallback");
       }
      }
      sample=-1;SetDragTest(514,80,90);Require(!drag&&State(clock.ElapsedMilliseconds)==15,"land");i++;
@@ -66,7 +61,7 @@ partial class Dragon{
     sheetTest.Save(dpi==1?"drag.png":"drag150.png");
    }
   }
-  Console.WriteLine("PASS habits, chatter, UTF8, live panel, chat reset, no rain, 8 drag pairs & landings");
+  Console.WriteLine("PASS habits, chatter, UTF8, live panel, chat reset, static fallback, 8 drag pairs & landings");
  }
  void SetDragTest(int code,int x,int y){
   var msg=Message.Create(Handle,code,new IntPtr(code==514?0:1),new IntPtr((Px(y)<<16)|Px(x)));WndProc(ref msg);

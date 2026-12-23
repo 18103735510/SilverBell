@@ -29,10 +29,7 @@ partial class Dragon{
   var area=Screen.FromPoint(anchor).WorkingArea;
   var prior=PetSize;
   float baseScale=UiScale;zoom=percent;scale=baseScale*zoom/100f;
-  foreach(var group in originals.Values)foreach(var layer in group){
-   layer.image.Dispose();if(layer.detail!=null)layer.detail.Dispose();
-  }
-  originals.Clear();surfaceKey="";
+  surfaceKey="";
   anchor.Offset((prior.Width-PetSize.Width)/2,prior.Height-PetSize.Height);
   anchor=global::Dock.Snap(anchor,PetSize,area,0);
   snapping=false;track=0;

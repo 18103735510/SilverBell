@@ -20,7 +20,7 @@ partial class Dragon {
  DateTime celebrate;
  Point anchor,down,initial;
  float scale;
- string settings=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"DragonDock","position.txt");
+ string settings=Path.Combine(dataFolder,"position.txt");
  static Color Col(string hex){return ColorTranslator.FromHtml("#"+hex);}
  static void Box(Graphics g,int x,int y,int w,int h,int r,string color){
  using(var path=new GraphicsPath()){
@@ -74,7 +74,15 @@ partial class Dragon {
  try{Directory.CreateDirectory(Path.GetDirectoryName(settings));File.WriteAllText(settings,anchor.X+","+anchor.Y+","+(only?"1":"0"));}
  catch(IOException){}catch(UnauthorizedAccessException){}
  }
- Dragon(){
+#if SILVER_TEST
+ Dragon():this(Path.GetFullPath("test-only/no-assets")){}
+#else
+ Dragon():this(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"animations")){}
+#endif
+ Dragon(string animationRoot){
+ frames=new FramePlayer(animationRoot);
+ Disposed+=(s,e)=>{frames.Dispose();sheet.Dispose();bonus.Dispose();};
+ foreach(string warning in frames.Warnings)Trace.TraceWarning("SilverBell animation: "+warning);
  LoadProfile();Text="银铃 · DragonDock";FormBorderStyle=FormBorderStyle.None;ShowInTaskbar=false;TopMost=true;StartPosition=FormStartPosition.Manual;
  using(var g=CreateGraphics())scale=Math.Max(1,g.DpiX/96f);
  var a=Screen.PrimaryScreen.WorkingArea;
@@ -106,7 +114,7 @@ partial class Dragon {
  app.StartControl(op=="--settings");app.pulse.Interval=40;
  if(op=="--bell")app.Collapse();
  app.Step();app.pulse.Start();
- app.BeginInvoke((Action)(()=>{app.cels.Warm(app.sheet,app.scale);}));
+
  Application.Run();GC.KeepAlive(app);GC.KeepAlive(mutex);
  }}
 }

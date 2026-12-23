@@ -4,7 +4,7 @@ using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.Windows.Forms;
 partial class Dragon {
- Cels cels=new Cels();
+
  Bitmap surface;
  string surfaceKey="";
  long nextPoll,snapStart=-10000;
@@ -45,7 +45,7 @@ partial class Dragon {
   }
   var b=new Bitmap(surface.Width,surface.Height,PixelFormat.Format32bppPArgb);
   using(var g=Graphics.FromImage(b)){
-   Scene(g,ms);
+   int state=State(ms);var background=g.Save();
    g.DrawImageUnscaled(surface,0,0);g.ScaleTransform(scale,scale);g.SmoothingMode=SmoothingMode.AntiAlias;
    double t=ms*.001;
    for(int i=0;i<4;i++){
@@ -54,7 +54,7 @@ partial class Dragon {
     float y=26+31*i+(float)Math.Sin(t*1.8+3*i)*6;
     Twinkle(g,x,y,(float)(2+5*v),(int)(38+190*v));
    }
-   if(age>=0&&age<1450&&(State(ms)==14||State(ms)==8||State(ms)==9)){
+   if(age>=0&&age<1450&&(state==14||state==8||state==9)){
     for(int i=0;i<7;i++){
      double u=(age-i*72)/1000d;if(u<0||u>=1)continue;
      int sign=(i%2==0?1:-1);
@@ -64,6 +64,8 @@ partial class Dragon {
      if(size>.1)Heart(g,x,y,size,Color.FromArgb((int)(245*(1-u*u)),i%2==0?Col("F18BB0"):Col("B99AFF")));
     }
    }
+   g.Restore(background);
+   DrawCharacter(g,ms,state);
   }return b;
  }
  void Display(){

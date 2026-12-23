@@ -43,6 +43,7 @@ partial class Dragon {
  void Reply(string line,int sound){Say(line);Sound(sound);}
  static readonly CelTiming settle=new CelTiming(new[]{7},new[]{20});
  void Act(int id){
+  reactionSerial++;
   reaction=new CelTiming(new[]{id},new[]{90});reactAt=clock.ElapsedMilliseconds;
  }
  void Tap(){
@@ -89,7 +90,7 @@ partial class Dragon {
  }
  void Lift(){
   if(parked){manualMovie=true;attached=false;}
-  taps=0;lifted=awake=clock.ElapsedMilliseconds;Cursor=Cursors.SizeAll;motionTime=lifted;cursorX=anchor.X;pendulum=velocity=0;
+  taps=0;lifted=awake=clock.ElapsedMilliseconds;Cursor=Cursors.SizeAll;
   began=entry=-10000;bonusEnd=DateTime.MinValue;
   Sound(5);
  }

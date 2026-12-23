@@ -16,7 +16,7 @@ partial class Dragon{
   int[] ys={52,20,40,82,98,97,123,138};
   int[] expected={11,7,2,9,13,10,12,15};
   foreach(float dpi in new[]{1f,1.5f}){
-   scale=dpi;originals.Clear();surfaceKey="";
+   scale=dpi;surfaceKey="";
    using(var img=new Bitmap(4*Px(180),2*Px(198)))
    using(var g=Graphics.FromImage(img)){
     g.Clear(dpi==1?Color.White:Color.FromArgb(41,36,56));
@@ -39,7 +39,7 @@ partial class Dragon{
    ClickAt(90,180);Application.DoEvents();Snap(details.DropDown,"rates");ClearSpeed();Require(details.DropDown.Visible,"meter");details.DropDown.Close();
   }
   Console.WriteLine("PASS 80 mouse message pairs, same-spot triple and usage panel");
-  originals.Clear();surfaceKey="";scale=1;reactAt=-10000;
+  surfaceKey="";scale=1;reactAt=-10000;
  }
  public static void MainCheck(){
   SetProcessDPIAware();Application.EnableVisualStyles();var a=new Dragon();
@@ -99,7 +99,7 @@ partial class Dragon{
    img.Save("poses.png");
   }
   Console.WriteLine("PASS 11 taps, entry, drag, landing, sleep, work, mood, think");
-  a.scale=1.5f;a.originals.Clear();a.surface.Dispose();a.surface=null;
+  a.scale=1.5f;a.surface.Dispose();a.surface=null;
   using(var img=new Bitmap(5*270,3*297))using(var g=Graphics.FromImage(img)){
    g.Clear(Color.FromArgb(41,36,56));
    for(int j=0;j<15;j++){
@@ -107,7 +107,6 @@ partial class Dragon{
     a.sample=id==0||id==1?id:id==5?11:id==3?13:id==14?10:14;
     a.entry=a.lifted=a.reactAt=0;if(id>1)a.reaction=new CelTiming(new[]{id},new[]{62});
     using(var b=a.Effects(810,9000))g.DrawImageUnscaled(b,j%5*270,j/5*297);
-    if(id>1&&id!=3)Console.WriteLine(id+" "+a.originals[id].Count);
    }
    img.Save("review.png");
    g.Clear(Color.White);
@@ -120,8 +119,7 @@ partial class Dragon{
    img.Save("light.png");
   }
   a.Behavior();a.CheckBond();a.CheckPreferences();if(!Directory.Exists("frames"))return;
-  a.originals.Clear();a.cels=new Cels();a.scale=2;a.surface.Dispose();a.surface=null;a.lifted=11800;a.landed=13500;a.entry=0;a.reaction=new CelTiming(new[]{2},new[]{42});a.reactAt=14167;
-  a.cels.Warm(a.sheet,a.scale);
+  a.scale=2;a.surface.Dispose();a.surface=null;a.lifted=11800;a.landed=13500;a.entry=0;a.reaction=new CelTiming(new[]{2},new[]{42});a.reactAt=14167;
   for(int i=0;i<504;i++){
    long ms=(long)Math.Round(i*1000d/30);
    a.sample=i<47?11:i<89?0:i<281?14:i<354?10:i<405?13:i<425?15:i<467?14:0;

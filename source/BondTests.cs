@@ -6,7 +6,7 @@ using System.Windows.Forms;
 partial class Dragon {
  void CheckPreferences(){
   settings=Path.GetFullPath("test-only/preferences/position.txt");Directory.CreateDirectory(Path.GetDirectoryName(settings));
-  volume=0;scale=1.5f;zoom=100;sample=10;originals.Clear();surfaceKey="";
+  volume=0;scale=1.5f;zoom=100;sample=10;surfaceKey="";
   foreach(int percent in ZoomLevels){
    SetZoom(percent);
    using(var b=Effects(540,5000)){

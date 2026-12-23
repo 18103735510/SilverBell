@@ -6,7 +6,7 @@ partial class Dragon{
  void CheckThinking(){
   sample=10;
   foreach(float dpi in new[]{1f,1.5f,2f}){
-   scale=dpi;originals.Clear();surfaceKey="";
+   scale=dpi;surfaceKey="";
    int w=Px(180),h=Px(174),peak=0,at=0;
    byte[] prev=new byte[w*h*4],curr=new byte[prev.Length];
    using(var b=new Bitmap(w,h,PixelFormat.Format32bppPArgb))
@@ -23,9 +23,9 @@ partial class Dragon{
      if(dpi==1.5f&&(i==121||i==122||i==123||i==124||i==125))using(var show=Effects(i*16,5000))show.Save("thought"+i+".png",ImageFormat.Png);
     }
    }
-   Require(peak<15000*dpi*dpi,"thinking frame jump");
+   Require(peak==0,"thinking frame jump");
    Console.WriteLine("Thinking DPI "+dpi+" peak alpha delta "+peak+" at "+at);
   }
-  sample=-1;scale=1;originals.Clear();surfaceKey="";
+  sample=-1;scale=1;surfaceKey="";
  }
 }

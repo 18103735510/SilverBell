@@ -9,11 +9,19 @@ partial class Dragon {
  [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
 #endif
  const string Label=@"Local\SilverBell-v1-";
+#if SILVER_TEST
+ static readonly string dataFolder=Path.GetFullPath("test-only/profile");
+#else
  static readonly string dataFolder=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"DragonDock");
+#endif
  static string PauseFile{get{return Path.Combine(dataFolder,"session-pause.txt");}}
  static string Config{
   get{
+#if SILVER_TEST
+   string root=Path.Combine(dataFolder,"codex");
+#else
    string root=Environment.GetEnvironmentVariable("CODEX_HOME");
+#endif
    if(String.IsNullOrEmpty(root))root=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),".codex");
    return Path.Combine(root,"config.toml");
   }

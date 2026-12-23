@@ -17,7 +17,23 @@ try {
  Invoke-TestStep '.\BellLayoutTest.exe'
  Invoke-TestStep $compiler @('/nologo','GreetingClockTest.cs','GreetingClock.cs')
  Invoke-TestStep '.\GreetingClockTest.exe'
+ Invoke-TestStep $compiler @('/nologo','/r:System.Web.Extensions.dll','FramePlayerTests.cs','FramePlayer.cs')
+ Invoke-TestStep '.\FramePlayerTests.exe'
  Invoke-TestStep '.\build.cmd'
+ # Verify the newly compiled binary in an isolated copy, not just the tracked release.
+ $stage=Join-Path $work 'package'
+ New-Item -ItemType Directory -Path $stage|Out-Null
+ foreach($folder in '.agents','plugins'){
+  Copy-Item (Join-Path $PSScriptRoot $folder) -Destination $stage -Recurse
+ }
+ $packaged=Join-Path $stage 'plugins\silverbell\bin\DragonDock.exe'
+ Copy-Item .\DragonDock.exe -Destination $packaged -Force
+ $assembly=[Reflection.Assembly]::Load([IO.File]::ReadAllBytes($packaged))
+ $resources=$assembly.GetManifestResourceNames()
+ if($resources.Count -ne 2 -or 'pet.png' -notin $resources -or 'extra.png' -notin $resources){
+  throw 'Unexpected embedded character resources'
+ }
+ & (Join-Path $PSScriptRoot 'Verify.ps1') -Root $stage
  Invoke-TestStep '.\check.cmd'
  Invoke-TestStep '.\Check.exe'
  Invoke-TestStep '.\screen.cmd'
