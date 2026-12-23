@@ -93,7 +93,26 @@ partial class Dragon{
   return frequency>0&&!Busy&&inUse&&!menu.Visible&&!details.DropDown.Visible&&!drag&&
    (prefs==null||prefs.IsDisposed)&&now-began>30000&&pendingAlert==""&&!Special&&!limits.Low;
  }
+ delegate bool WindowVisitor(IntPtr window,IntPtr data);
+ [DllImport("user32.dll")] static extern bool EnumWindows(WindowVisitor visitor,IntPtr data);
+ IntPtr UniqueHost(){
+  var ids=new System.Collections.Generic.HashSet<int>();
+  foreach(string name in new[]{"ChatGPT","Codex"})foreach(var p in Process.GetProcessesByName(name))using(p){
+   try{if(p.SessionId==localSession&&p.MainModule.FileName.IndexOf("OpenAI.Codex",StringComparison.OrdinalIgnoreCase)>=0)ids.Add(p.Id);}
+   catch(Exception){}
+  }
+  int count=0;IntPtr onlyHost=IntPtr.Zero;
+  bool ok=EnumWindows(delegate(IntPtr h,IntPtr data){
+   int pid;GetWindowThreadProcessId(h,out pid);RECT r;
+   if(ids.Contains(pid)&&IsWindowVisible(h)&&GetWindowRect(h,out r)&&(IsIconic(h)||r.r-r.l>340&&r.b-r.t>240)){count++;onlyHost=h;}
+   return true;
+  },IntPtr.Zero);
+  return ok&&count==1?onlyHost:IntPtr.Zero;
+ }
  void FindHost(){
+#if SILVER_TEST
+  host=IntPtr.Zero;
+#else
   IntPtr fg=GetForegroundWindow(),candidate=IntPtr.Zero;int pid;GetWindowThreadProcessId(fg,out pid);
   foreach(string name in new[]{"ChatGPT","Codex"})foreach(var p in Process.GetProcessesByName(name))using(p){
    try{
@@ -104,6 +123,7 @@ partial class Dragon{
    }catch(Exception){}
   }
   host=candidate;
+#endif
  }
  [DllImport("user32.dll")] static extern IntPtr GetShellWindow();
  [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr hwnd,System.Text.StringBuilder name,int count);

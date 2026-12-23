@@ -1,0 +1,56 @@
+"""Offline candidate consistency checks. No application or user profile access."""
+from pathlib import Path
+import csv
+import hashlib
+import json
+import plistlib
+import re
+
+repo = Path(__file__).resolve().parents[1]
+mac = repo / "macOS"
+
+
+def check(condition, name):
+    if not condition:
+        raise SystemExit("FAIL " + name)
+
+
+def load(path):
+    return json.loads(path.read_text(encoding="utf-8-sig"))
+
+
+def sha(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+release = (repo / "source/Release.cs").read_text(encoding="utf-8-sig")
+version = re.search(r'Version="(\d+\.\d+\.\d+)"', release).group(1)
+info = plistlib.loads((mac / "Info.plist").read_bytes())
+check(info["CFBundleShortVersionString"] == version, "Mac bundle version")
+check(info["LSMinimumSystemVersion"] == "13.0", "Mac deployment target")
+for root, name in [(repo, "silverbell"), (mac, "silverbell-mac")]:
+    market = load(root / ".agents/plugins/marketplace.json")
+    item = next(p for p in market["plugins"] if p["name"] == name)
+    check(item["source"]["path"] == "./plugins/" + name, name + " path")
+    plugin = root / "plugins" / name
+    metadata = load(plugin / ".codex-plugin/plugin.json")
+    check(metadata["name"] == name, name + " identity")
+    if root == mac:
+        check(metadata["version"] == version, name + " version")
+    check((plugin / "skills" / name / "SKILL.md").is_file(), name + " skill")
+art = (repo / "ARTWORK.md").read_text(encoding="utf-8-sig")
+for name in ("pet.png", "extra.png"):
+    check(name + "  " + sha(repo / "source" / name) in art, name)
+with (repo / "originals.csv").open(encoding="utf-8-sig") as f:
+    originals = list(csv.DictReader(f))
+for row in originals:
+    check(sha(repo / "source/Album" / row["File"]) == row["SHA256"].lower(), row["File"])
+check(len(originals) > 0, "empty original inventory")
+windows = (repo / "source/FramePlayer.cs").read_text(encoding="utf-8-sig")
+swift = (mac / "Sources/FramePlayer.swift").read_text()
+names = re.findall(r'"([a-z_]+)"', windows.split("actions = {")[1].split("};")[0])
+mac_names = swift.split('actions = Set("')[1].split('"')[0].split()
+check(set(names) == set(mac_names), "animation names")
+for name in ("frames", "session"):
+    load(repo / "fixtures" / (name + ".json"))
+print(f"PASS {version}, both marketplaces, {len(originals)} originals, 2 sheets, {len(names)} actions and fixtures")

@@ -6,6 +6,12 @@ partial class Dragon {
  sealed class BellButton:Form {
   readonly ToolTip tip=new ToolTip();
   bool over;
+  string status="";
+  internal void Indicate(bool ready,bool stopped){
+   string next=ready?(stopped?"已中止":"已完成"):"";
+   if(status==next)return;
+   status=next;AccessibleName=status==""?"叫出银铃":status;tip.SetToolTip(this,status+" 单击叫出银铃");Invalidate();
+  }
   public BellButton(int size,Action restore){
    Text="叫出银铃";AccessibleName=Text;AccessibleRole=AccessibleRole.PushButton;
    FormBorderStyle=FormBorderStyle.None;ShowInTaskbar=false;StartPosition=FormStartPosition.Manual;
@@ -38,7 +44,7 @@ partial class Dragon {
     g.FillEllipse(b,inset,inset,d-2*inset,d-2*inset);
    }
    using(var font=new Font("Segoe MDL2 Assets",d*.51f,GraphicsUnit.Pixel))
-    TextRenderer.DrawText(g,"\uEA8F",font,ClientRectangle,Col(over?"BEEBFF":"F3E7FF"),TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter|TextFormatFlags.NoPadding);
+    TextRenderer.DrawText(g,status==""?"\uEA8F":status=="已完成"?"\uE73E":"\uE711",font,ClientRectangle,Col(over?"BEEBFF":"F3E7FF"),TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter|TextFormatFlags.NoPadding);
    using(var dot=new SolidBrush(Col("BEEBFF")))g.FillEllipse(dot,d*.68f,d*.16f,d*.15f,d*.15f);
   }
  }

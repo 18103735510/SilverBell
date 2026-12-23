@@ -1,6 +1,6 @@
 ﻿# 银铃完整帧播放器 · Windows 开发分支
 
-这条分支只改 Windows 源码和本地验收工具。仓库里 plugins 目录的发布二进制、商店版本和已安装应用都没替换。原图登记在 [ARTWORK.md](ARTWORK.md)，制作限制见 [AGENTS.md](AGENTS.md)。没有新角色原画、GIF 或视频随本次提交交付。
+2.0 候选包含 Windows 与 macOS 播放器。仓库里 plugins 目录的发布二进制、商店版本和已安装应用都没替换。原图登记在 [ARTWORK.md](ARTWORK.md)，制作限制见 [AGENTS.md](AGENTS.md)。没有新角色原画、GIF 或视频随本次提交交付。
 
 ## 给素材制作者
 
@@ -81,6 +81,6 @@ powershell.exe -NoProfile -File .\Verify.ps1 -Root .
 
 ## 给 macOS 维护者
 
-此轮没有修改 Mac。建议 Swift 端使用同一清单、动作名、时长和回退表。将 animations 放入开发包 Resources 下，放入后再签名。以 monotonic uptime 取样，事件序号重触发，状态机独立管理提醒和拖动。使用完整帧、等比缩放和相同底部锚点，AppKit 坐标方向单独换算。不要在 UI 测试中读用户默认设置。
+Swift 端已实现同一清单、动作名、时长和回退表，尚未在 Mac 上运行。将 animations 放入开发包 Resources 下，放入后再签名。以 monotonic uptime 取样，事件序号重触发，状态机独立管理提醒和拖动。使用完整帧、等比缩放和相同底部锚点，AppKit 坐标方向单独换算。不要在 UI 测试中读用户默认设置。
 
 对齐用例：30/70 ms 两帧循环在 0、29、30、99、100 ms 应为 A、A、B、B、A；单次 100 ms 起应回退。覆盖重新点击、失效清单、越界路径、缺透明通道、混合画布和坏帧。Mac 原生构建、UI 测试和真机视觉验收均由后续移植独立执行。

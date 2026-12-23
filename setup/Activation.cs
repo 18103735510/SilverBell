@@ -5,7 +5,7 @@ using System.Diagnostics;
 using Microsoft.Win32;
 partial class Setup{
  const string RunPath=@"Software\Microsoft\Windows\CurrentVersion\Run",RunName="SilverBellWindow";
- static string watch{get{return Path.Combine(local,@"SilverBell\1.5.4\SilverBellWindow.exe");}}
+ static string watch{get{return Path.Combine(local,"SilverBell",ReleaseInfo.Version,"SilverBellWindow.exe");}}
  static string command{get{return "\""+watch+"\" \""+home+"\"";}}
  static bool WatchEnabled(){
   using(var key=Registry.CurrentUser.OpenSubKey(RunPath))return key!=null&&String.Equals(key.GetValue(RunName) as string,command,StringComparison.OrdinalIgnoreCase);

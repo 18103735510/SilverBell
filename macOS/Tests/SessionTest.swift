@@ -9,6 +9,17 @@ struct SessionTest {
         precondition(routeID("{\"route\":\"/local/\(a)\"}") == a)
         precondition(routeID("/local/../../tmp") == nil && routeID("/remote/\(a)") == nil)
 
+        let data = try Data(contentsOf: URL(fileURLWithPath: "../fixtures/session.json"))
+        let cases = try JSONSerialization.jsonObject(with: data) as! Object
+        for item in cases["routes"] as! [Object] {
+            let id = uniqueRoute(item["routes"] as! [String], windows: item["windows"] as! Int)
+            precondition((id ?? "") == (item["expected"] as! String))
+        }
+        let reader = EventReader()
+        for item in cases["events"] as! [Object] {
+            reader.consume(try JSONSerialization.data(withJSONObject: item["event"]!))
+            precondition(reader.state.low == (item["low"] as! Bool) && reader.state.percent == "25.0%")
+        }
         let fm = FileManager.default
         let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let sessions = root.appendingPathComponent("sessions")
@@ -44,6 +55,9 @@ struct SessionTest {
         let handle = try FileHandle(forWritingTo: one)
         try handle.seekToEnd()
         let monitor = Monitor(home: root)
+        precondition(monitor.poll().id.isEmpty)
+        sql(settings, "UPDATE settings SET value='/local/\(a)' WHERE scope='old'")
+        precondition(monitor.poll(windows: 2).id.isEmpty)
         let initial = monitor.poll()
         precondition(initial.id == a && initial.phase == .thinking)
         let tool = event(2, "function_call", ["call_id":"tool1", "input":"银铃"], "response_item")
@@ -60,11 +74,11 @@ struct SessionTest {
         try handle.write(contentsOf: Data("not json\n".utf8))
         try handle.write(contentsOf: event(7, "token_count", [
             "info":["last_token_usage":["total_tokens":100], "model_context_window":400] as Object,
-            "rate_limits":["primary":["window_minutes":300, "used_percent":90], "secondary":["window_minutes":10080, "used_percent":10, "resets_at":1]]
+            "rate_limits":["limit_id":"codex", "primary":["window_minutes":300, "used_percent":90, "resets_at":4102444800], "secondary":["window_minutes":10080, "used_percent":10, "resets_at":1]] as Object
         ]))
         let snapshot = monitor.poll()
         precondition(snapshot.phase == .thinking && snapshot.percent == "25.0%" && snapshot.speed == 40)
-        precondition(snapshot.low && snapshot.limits[10080]?.valid == false)
+        precondition(snapshot.low && snapshot.limits[10080] == nil)
         precondition(snapshot.rate == "—") // fixture is over 60 seconds old
         var fresh = snapshot
         fresh.sampledAt = Date()
@@ -75,7 +89,7 @@ struct SessionTest {
             "rate_limits":["primary":["window_minutes":60, "used_percent":10]]
         ]))
         let changedPlan = monitor.poll()
-        precondition(!changedPlan.low && changedPlan.limits[300] == nil && changedPlan.limits[60]?.remaining == 90)
+        precondition(!changedPlan.low && changedPlan.limits[300] == nil && changedPlan.limits[60] == nil)
         try handle.write(contentsOf: event(8, "task_complete"))
         try handle.write(contentsOf: event(9, "token_count"))
         precondition(monitor.poll().phase == .done)
@@ -85,6 +99,8 @@ struct SessionTest {
         try event(11, "turn_aborted").write(to: one)
         precondition(monitor.poll().phase == .stopped)
         sql(settings, "UPDATE settings SET value='/local/\(b)' WHERE scope='current'")
+        precondition(monitor.poll().id.isEmpty)
+        sql(settings, "DELETE FROM settings WHERE scope='old'")
         let switched = monitor.poll()
         precondition(switched.id == b && switched.phase == .stopped && switched.used == nil)
         sql(settings, "DELETE FROM settings")

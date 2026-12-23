@@ -11,6 +11,34 @@ final class PetView: NSView {
     var folded = false
     var scale: CGFloat = 1
     var low = false
+    private let player = FramePlayer(root: Bundle.main.resourceURL?.appendingPathComponent("animations"))
+    private var refreshTimer: Timer?
+    var reaction: String?
+    var trigger = 0
+    private var action: String {
+        if dragging { return "drag" }
+        if let reaction, pose == .happy { return reaction }
+        switch pose {
+        case .computer: return "work"
+        case .sad: return phase == .stopped ? "stopped" : "low"
+        case .cheering: return "done"
+        case .happy: return "happy"
+        case .sleepy: return "sleep"
+        case .medal: return "medal"
+        case .waiting: return phase == .thinking ? "thinking" : "idle"
+        }
+    }
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        refreshTimer?.invalidate()
+        guard window != nil, player.animated else { return }
+        let timer = Timer(timeInterval: 1.0 / 60, repeats: true) { [weak self] timer in
+            guard let self else { timer.invalidate(); return }
+            if !self.folded { self.needsDisplay = true }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        refreshTimer = timer
+    }
     private var start = CGPoint.zero
     private var origin = CGPoint.zero
     private var time: TimeInterval = 0
@@ -44,10 +72,18 @@ final class PetView: NSView {
             return
         }
         // The existing sheets have four complete 627 px frames, indexed from top left.
-        let k = pose.rawValue
+        let (picture, k) = player.sample(action, trigger: trigger,
+            ms: Int(ProcessInfo.processInfo.systemUptime * 1000), fallback: pose.rawValue)
         let source = NSRect(x: (k % 2) * 627, y: (1 - k % 4 / 2) * 627, width: 627, height: 627)
         NSGraphicsContext.current?.imageInterpolation = .high
-        sheets[k / 4].draw(in: NSRect(x: 8, y: 29, width: 164, height: 164), from: source, operation: .sourceOver, fraction: 1)
+        if let picture {
+            let size = picture.size
+            let factor = 164 / max(size.width, size.height)
+            let dest = NSRect(x: 90 - size.width * factor / 2, y: 30, width: size.width * factor, height: size.height * factor)
+            picture.draw(in: dest)
+        } else {
+            sheets[k / 4].draw(in: NSRect(x: 8, y: 30, width: 164, height: 164), from: source, operation: .sourceOver, fraction: 1)
+        }
         let pill = NSBezierPath(roundedRect: NSRect(x: 10, y: 2, width: 160, height: 28), xRadius: 14, yRadius: 14)
         background.setFill(); pill.fill()
         lavender.setStroke(); pill.lineWidth = 1.5; pill.stroke()
@@ -96,19 +132,28 @@ final class PetView: NSView {
     override func rightMouseDown(with event: NSEvent) { owner?.showMenu(event) }
 }
 
-func codexFrame() -> CGRect? {
+struct DesktopWindows {
+    var frames: [CGRect] = []
+    var identifiers: [Int] = []
+    var host: CGRect? { frames.count == 1 ? frames.first : nil }
+}
+func codexFrame() -> CGRect? { codexWindows().host }
+func codexWindows() -> DesktopWindows {
+    var result = DesktopWindows()
     let pids = Set(NSRunningApplication.runningApplications(withBundleIdentifier: "com.openai.codex").map(\.processIdentifier))
     guard !pids.isEmpty, let top = NSScreen.screens.first?.frame.maxY,
-          let info = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [Object] else { return nil }
+          let info = CGWindowListCopyWindowInfo([.excludeDesktopElements], kCGNullWindowID) as? [Object] else { return result }
     for window in info {
         guard let pid = window[kCGWindowOwnerPID as String] as? Int32, pids.contains(pid),
               window[kCGWindowLayer as String] as? Int == 0,
+              let identifier = window[kCGWindowNumber as String] as? Int,
               let bounds = window[kCGWindowBounds as String] as? [String: CGFloat],
               let x = bounds["X"], let y = bounds["Y"], let w = bounds["Width"], let h = bounds["Height"],
               w > 340, h > 240 else { continue }
-        return CGRect(x: x, y: top - y - h, width: w, height: h)
+        result.identifiers.append(identifier)
+        result.frames.append(CGRect(x: x, y: top - y - h, width: w, height: h))
     }
-    return nil
+    return result
 }
 
 func screenArea(_ rect: CGRect) -> CGRect {

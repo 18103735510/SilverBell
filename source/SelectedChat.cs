@@ -25,35 +25,42 @@ internal static partial class SelectedChat {
    }catch(ArgumentException){return "";}catch(InvalidOperationException){return "";}
   }
   var m=Regex.Match(route??"",@"^/local/([0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12})(?:[/?#]|$)",RegexOptions.CultureInvariant);
-  return m.Success?m.Groups[1].Value:"";
+  return m.Success?m.Groups[1].Value.ToLowerInvariant():"";
+ }
+ internal static string Resolve(IEnumerable<string> rows,int windows){
+  if(windows!=1)return "";
+  string chosen="";
+  foreach(var row in rows){
+   string id=Id(row);
+   if(id==""||chosen!=""&&chosen!=id)return "";
+   chosen=id;
+  }
+  return chosen;
  }
  internal static string Read(string dbFile){
   IntPtr db=IntPtr.Zero,st=IntPtr.Zero;
   try{
    if(sqlite3_open_v2(Utf(dbFile),out db,1,IntPtr.Zero)!=0)return null;
-   var query=Utf("SELECT value FROM settings WHERE key='desktop-last-route-v1' LIMIT 2");
+   var query=Utf("SELECT value FROM settings WHERE key='desktop-last-route-v1'");
    if(sqlite3_prepare_v2(db,query,-1,out st,IntPtr.Zero)!=0)return null;
-   int result=sqlite3_step(st);
-   if(result!=100)return result==101?"":null;
-   string id=Id(Marshal.PtrToStringUni(sqlite3_column_text16(st,0)));
-   return sqlite3_step(st)==101?id:"";
+   var routes=new List<string>();int result;
+   while((result=sqlite3_step(st))==100)routes.Add(Marshal.PtrToStringUni(sqlite3_column_text16(st,0)));
+   return result==101?Resolve(routes,1):null;
   }catch(DllNotFoundException){return "";}catch(EntryPointNotFoundException){return "";}
   finally{if(st!=IntPtr.Zero)sqlite3_finalize(st);if(db!=IntPtr.Zero)sqlite3_close(db);}
  }
 }
 partial class Dragon{
  string selected="";
- DateTime retry,staleAt;
+ DateTime retry,latestRow;
  string pathForSelection="";
  void ResetMetrics(){
-  unread=false;lowUntil=0;pendingAlert="";began=-10000;ClearSpeed();countedAt=DateTime.MinValue;pos=used=cap=0;speed=0;note=pending=file="";finish=activity=start=last=eventTime=celebrate=bonusEnd=DateTime.MinValue;
+  latestRow=DateTime.MinValue;unread=false;lowUntil=0;pendingAlert="";began=-10000;ClearSpeed();countedAt=DateTime.MinValue;pos=used=cap=0;speed=0;note=pending=file="";finish=activity=start=last=eventTime=celebrate=bonusEnd=DateTime.MinValue;
   active=aborted=false;limits=new Limits();
  }
  void Follow(string id){
   var now=DateTime.UtcNow;
-  if(id==null){if(now<staleAt)return;id="";}
-  else staleAt=now.AddSeconds(1);
-  if(away&&id==""&&(Busy||unread)&&selected!="")id=selected;
+  if(id==null)id="";
   if(selected!=id){
    ResetMetrics();executing=false;awake=clock.ElapsedMilliseconds;selected=id;pathForSelection="";retry=DateTime.MinValue;
   }
@@ -62,17 +69,18 @@ partial class Dragon{
    retry=now.AddSeconds(1);
    if(Directory.Exists(root)){
     foreach(var f in Directory.EnumerateFiles(root,"rollout-*-"+id+".jsonl",SearchOption.AllDirectories)){
-     pathForSelection=f;break;
+     if(pathForSelection!=""){pathForSelection="";return;}
+     pathForSelection=f;
     }
    }
   }
   if(pathForSelection!=""){
-   bool wasActive=active;DateTime priorEnd=finish,before=eventTime;bool wasLow=limits.Low;long oldUsed=used;bool fresh=file==pathForSelection;
+   bool wasActive=active;DateTime priorEnd=finish,before=eventTime;bool wasLow=limits.Low;long oldUsed=used;bool fresh=file==pathForSelection;long priorGeneration=logGeneration;
    try{ReadLog(pathForSelection);}catch(FileNotFoundException){ResetMetrics();pathForSelection="";return;}
    if(Busy)awake=clock.ElapsedMilliseconds;
    Measure();
    if(!fresh&&limits.Low)lowUntil=clock.ElapsedMilliseconds+7000;
-   if(fresh)Observe(wasActive||finish>priorEnd,before,wasLow,oldUsed);
+   if(fresh&&priorGeneration==logGeneration)Observe(wasActive||finish>priorEnd,before,wasLow,oldUsed);
   }
  }
 }

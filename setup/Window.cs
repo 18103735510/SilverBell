@@ -21,7 +21,7 @@ partial class Setup {
   Font=new Font("Microsoft YaHei UI",14,GraphicsUnit.Pixel);
   var art=new PictureBox{Image=Image.FromStream(Resource(prefix+"assets/silverbell.png")),SizeMode=PictureBoxSizeMode.Zoom,Bounds=new Rectangle(370,9,148,143)};
   Controls.Add(art);
-  Caption("S I L V E R B E L L     /     1.5.4",29,23,338,23,12,true).ForeColor=C("8364B6");
+  Caption("S I L V E R B E L L     /     "+ReleaseInfo.Version,29,23,338,23,12,true).ForeColor=C("8364B6");
   heading=Caption("正在检查银铃…",26,53,350,44,24,true);
   note=Caption("检查 Codex 和本地插件状态",29,102,339,49,14);
   Caption("打开 Codex 就见面",29,164,260,26,16,true);

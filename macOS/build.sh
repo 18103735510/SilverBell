@@ -15,13 +15,13 @@ import json, re, sys, hashlib
 res = Path(sys.argv[1])
 for name in ['pet.png', 'extra.png']:
     digest = hashlib.sha256((res/name).read_bytes()).hexdigest()
-    if f"{name}  {digest}" not in (res/'ARTWORK.md').read_text():
+    if f"{name}  {digest}" not in (res/'ARTWORK.md').read_text(encoding='utf-8-sig'):
         sys.exit(f"Unexpected asset: {name}")
 text = Path('../source/Surprises.cs').read_text(encoding='utf-8-sig')
 lines = {k: json.loads('['+v+']') for k,v in re.findall(r'\{"(\w+)",new\[\]\{([^}]+)\}\}', text)}
 if not {'head','pat','finish','rapid'} <= lines.keys():
     sys.exit("Missing local dialogue")
-(res/'lines.json').write_text(json.dumps(lines, ensure_ascii=False))
+(res/'lines.json').write_text(json.dumps(lines, ensure_ascii=False), encoding="utf-8")
 # Wrap the unchanged 1024px PNG as the Retina icon.
 import struct
 icon = Path('../plugins/silverbell/assets/silverbell.png').read_bytes()

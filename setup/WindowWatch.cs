@@ -13,7 +13,7 @@ partial class Dragon {
   if(args.Length!=1)return;
   string home=Path.GetFullPath(args[0]);
   Environment.SetEnvironmentVariable("CODEX_HOME",home);
-  string pet=Path.Combine(home,@"plugins\cache\silverbell-local\silverbell\1.5.4\bin\DragonDock.exe");
+  string pet=Path.Combine(home,@"plugins\cache\silverbell-local\silverbell",ReleaseInfo.Version,@"bin\DragonDock.exe");
   bool first;
   using(var mutex=new Mutex(true,Label+"window-watch",out first)){
    if(!first)return;

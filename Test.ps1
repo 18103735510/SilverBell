@@ -1,6 +1,7 @@
 ﻿$ErrorActionPreference='Stop'
 $work=Join-Path ([IO.Path]::GetTempPath()) ('SilverBell-test-'+[guid]::NewGuid().ToString("N"))
 Copy-Item (Join-Path $PSScriptRoot 'source') $work -Recurse
+Copy-Item (Join-Path $PSScriptRoot 'fixtures/session.json') $work
 Push-Location $work
 function Invoke-TestStep([string]$tool,[string[]]$parameters=@()){
  & $tool @parameters
@@ -19,21 +20,19 @@ try {
  Invoke-TestStep '.\GreetingClockTest.exe'
  Invoke-TestStep $compiler @('/nologo','/r:System.Web.Extensions.dll','FramePlayerTests.cs','FramePlayer.cs')
  Invoke-TestStep '.\FramePlayerTests.exe'
- Invoke-TestStep '.\build.cmd'
- # Verify the newly compiled binary in an isolated copy, not just the tracked release.
- $stage=Join-Path $work 'package'
- New-Item -ItemType Directory -Path $stage|Out-Null
- foreach($folder in '.agents','plugins'){
-  Copy-Item (Join-Path $PSScriptRoot $folder) -Destination $stage -Recurse
+ $sample=Get-Content (Join-Path $PSScriptRoot 'fixtures/frames.json') -Raw|ConvertFrom-Json
+ $pack=New-Item -ItemType Directory (Join-Path $work 'synthetic-pack')
+ foreach($png in $sample.files.psobject.Properties){
+  [IO.File]::WriteAllBytes((Join-Path $pack.FullName $png.Name),[Convert]::FromBase64String($png.Value))
  }
- $packaged=Join-Path $stage 'plugins\silverbell\bin\DragonDock.exe'
- Copy-Item .\DragonDock.exe -Destination $packaged -Force
- $assembly=[Reflection.Assembly]::Load([IO.File]::ReadAllBytes($packaged))
+ $sample.manifest|ConvertTo-Json -Depth 10|Set-Content (Join-Path $pack.FullName 'manifest.json') -Encoding Ascii
+ & (Join-Path $PSScriptRoot 'tools/Test-Animation.ps1') -Pack $pack.FullName
+ Invoke-TestStep '.\build.cmd'
+ $assembly=[Reflection.Assembly]::Load([IO.File]::ReadAllBytes((Join-Path $work 'DragonDock.exe')))
  $resources=$assembly.GetManifestResourceNames()
  if($resources.Count -ne 2 -or 'pet.png' -notin $resources -or 'extra.png' -notin $resources){
   throw 'Unexpected embedded character resources'
  }
- & (Join-Path $PSScriptRoot 'Verify.ps1') -Root $stage
  Invoke-TestStep '.\check.cmd'
  Invoke-TestStep '.\Check.exe'
  Invoke-TestStep '.\screen.cmd'
@@ -46,6 +45,6 @@ try {
  Invoke-TestStep '.\RateTest.exe'
  Invoke-TestStep $compiler @('/nologo','TimingTest.cs','CelTiming.cs')
  Invoke-TestStep '.\TimingTest.exe'
- & (Join-Path $PSScriptRoot 'Verify.ps1') -Root $PSScriptRoot
+ & (Join-Path $PSScriptRoot 'setup/Build.ps1') -Test -Output (Join-Path $work 'dist')
 }finally{Pop-Location;Write-Host "Test files: $work"}
 

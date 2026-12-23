@@ -78,21 +78,28 @@ partial class Dragon {
   if(querying)return;
   querying=true;
   try{
-   string id=await System.Threading.Tasks.Task.Run(()=>SelectedChat.Read(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(root),".codex-global-state.sqlite")));
-   if(!IsDisposed)Follow(id);
+   var db=System.IO.Path.Combine(System.IO.Path.GetDirectoryName(root),".codex-global-state.sqlite");
+   string id=await System.Threading.Tasks.Task.Run(()=>{
+    var window=UniqueHost();
+    if(window==IntPtr.Zero)return "";
+    var route=SelectedChat.Read(db);
+    return UniqueHost()==window?route:"";
+   });
+   if(!IsDisposed){Follow(id);if(!collapsed&&details.DropDown.Visible)Snapshot();}
   }catch(System.IO.IOException){Follow(null);}catch(UnauthorizedAccessException){Follow(null);}
   finally{querying=false;}
+ }
+ void PollDue(long now,Action read){
+  if(now<nextPoll)return;
+  nextPoll=now+360;read();
+  if(!collapsed&&!drag){Chatter(now);if(details.DropDown.Visible)Snapshot();}
  }
  void Step(){
   long now=clock.ElapsedMilliseconds;
   if(!ControlTick(now))return;
-  if(collapsed){TrackButton(now);return;}
+  PollDue(now,()=>{if(Application.MessageLoop)PollSelected();else Poll();});
+  if(collapsed){bell.Indicate(unread,aborted);TrackButton(now);return;}
   bool visibleNow=Home(now);
-  if(!drag&&now>=nextPoll){
-   nextPoll=now+360;Chatter(now);if(details.DropDown.Visible)Snapshot();
-
-   if(Application.MessageLoop)PollSelected();else Poll();
-  }
   if(!visibleNow||(!menu.Visible&&!details.DropDown.Visible&&only&&away)){balloon.Hide();Hide();pulse.Interval=250;return;}
   if(!Visible){if(attached&&follow)Arrive(now);Show();}
   KeepAbove(now);FlushNotice();MoveDock(now);

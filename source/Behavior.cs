@@ -10,6 +10,43 @@ partial class Dragon{
   foreach(string route in new[]{"/local/"+id,"\"/local/"+id+"\"","{\"route\":\"/local/"+id+"?tab=1\"}"})
    Require(SelectedChat.Id(route)==id,"route "+route);
   Require(SelectedChat.Id("\"/settings\"")==""&&SelectedChat.Id("{\"other\":\"/local/"+id+"\"}")=="","reject unrelated");
+  var serializer=new System.Web.Script.Serialization.JavaScriptSerializer();
+  var cases=serializer.Deserialize<dynamic>(File.ReadAllText("session.json"));
+  foreach(var item in cases["events"]){
+   Parse(serializer.Serialize(item["event"]).Replace("\":","\": "));
+   Require(ContextPct=="25%"&&limits.Low==(bool)item["low"],"shared quota "+item["event"]["timestamp"]);
+  }
+  ResetMetrics();
+  foreach(var item in cases["routes"]){
+   string[] routes=((System.Collections.IEnumerable)item["routes"]).Cast<string>().ToArray();
+   Require(SelectedChat.Resolve(routes,(int)item["windows"])==(string)item["expected"],"shared routes");
+  }
+  string priorRoot=root;
+  root=Path.GetFullPath("test-only/fold/sessions");
+  Directory.CreateDirectory(root);
+  string database=Path.Combine(Path.GetDirectoryName(root),".codex-global-state.sqlite");
+  Parse("not json");
+  Parse("{\"timestamp\":\"2025-01-01T00:00:00Z\",\"type\":\"ignored\",\"payload\":{\"type\":\"task_complete\"}}");
+  Require(finish==DateTime.MinValue,"unknown envelope ignored");
+  Parse("{\"payload\":{\"usage\":{\"reasoning_output_tokens\":9,\"output_tokens\":42}},\"timestamp\":\"2025-01-01T00:00:00Z\",\"type\":\"token_usage_record\"}");
+  Require(last!=DateTime.MinValue,"reordered usage");
+  ResetMetrics();
+  SelectedChat.CheckSqlite(id,database);
+  var log=Path.Combine(root,"rollout-test-"+id+".jsonl");
+  File.WriteAllText(log,"{\"payload\":{\"type\":\"task_started\"},\"type\":\"event_msg\",\"timestamp\":\"2025-01-01T00:00:01Z\"}\n");
+  Collapse();nextPoll=0;Step();
+  Require(active&&selected==id,"folded start from database");
+  File.AppendAllText(log,"{\"payload\":{\"type\":\"task_complete\"},\"type\":\"event_msg\",\"timestamp\":\"2025-01-01T00:00:02Z\"}\n");
+  nextPoll=0;Step();
+  Require(unread&&!active&&bell.AccessibleName=="已完成","folded completion indicator");
+  Snap(bell,"bell-done");
+  File.AppendAllText(log,"{\"payload\":{\"type\":\"turn_aborted\"},\"type\":\"event_msg\",\"timestamp\":\"2025-01-01T00:00:03Z\"}\n");
+  nextPoll=0;Step();
+  Require(unread&&aborted&&bell.AccessibleName=="已中止","folded abort indicator");
+  Snap(bell,"bell-stop");
+  Recall();Follow("");root=priorRoot;
+  Console.WriteLine("PASS folded Step -> SQLite -> log -> done/abort bell");
+  Console.WriteLine("PASS shared routes and quota snapshots, SQLite duplicate/ambiguous/null");
   sample=-1;ClearSpeed();reactAt=entry=landed=-10000;awake=0;start=DateTime.UtcNow.AddHours(-3);activity=DateTime.UtcNow;active=true;executing=false;
   Require(State(420000)==10,"busy after six minutes");active=false;activity=DateTime.MinValue;
 
@@ -68,3 +105,28 @@ partial class Dragon{
  }
 }
 
+
+internal static partial class SelectedChat {
+ internal static void CheckSqlite(string id,string path){
+  IntPtr db;
+  if(sqlite3_open_v2(Utf(path),out db,6,IntPtr.Zero)!=0)throw new IOException("create fixture");
+  try{
+   Action<string> execute=sql=>{
+    IntPtr statement;
+    if(sqlite3_prepare_v2(db,Utf(sql),-1,out statement,IntPtr.Zero)!=0)throw new IOException("prepare");
+    try{if(sqlite3_step(statement)!=101)throw new IOException("insert");}
+    finally{sqlite3_finalize(statement);}
+   };
+   execute("CREATE TABLE settings(key TEXT,value TEXT)");
+   string insert="INSERT INTO settings VALUES('desktop-last-route-v1',";
+   execute(insert+"'/local/"+id+"')");
+   execute(insert+"'/local/"+id+"?tab=1')");
+   if(Read(path)!=id)throw new Exception("duplicate SQLite rows");
+   execute(insert+"'/local/01234567-89ab-cdef-0123-456789abcde0')");
+   if(Read(path)!="")throw new Exception("third row conflict");
+   execute("UPDATE settings SET value=NULL WHERE rowid=3");
+   if(Read(path)!="")throw new Exception("null route");
+   execute("DELETE FROM settings WHERE rowid=3");
+  }finally{sqlite3_close(db);}
+ }
+}

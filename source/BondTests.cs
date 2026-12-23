@@ -111,7 +111,7 @@ partial class Dragon {
   File.WriteAllText(pathForSelection,prefix+"task_started\"}}\n");
   Follow("demo");Require(active,"background started");
   File.AppendAllText(pathForSelection,prefix+"task_complete\"}}\n");
-  Follow("demo");Require(!active&&unread&&Strip=="已完成","background done");
+  collapsed=true;nextPoll=0;PollDue(100,()=>Follow("demo"));collapsed=false;Require(!active&&unread&&Strip=="已完成","background done");
   Follow("demo");Require(unread,"retained");
   File.AppendAllText(pathForSelection,prefix+"task_started\"}}\n");
   Follow("demo");Require(!unread,"cleared by next turn");

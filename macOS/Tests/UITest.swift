@@ -6,6 +6,32 @@ struct UITest {
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)
         let out = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
+        let root = out.appendingPathComponent(UUID().uuidString).resolvingSymlinksInPath()
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let fixture = try Data(contentsOf: URL(fileURLWithPath: "../fixtures/frames.json"))
+        let pack = try JSONSerialization.jsonObject(with: fixture) as! Object
+        for (name, raw) in pack["files"] as! [String:String] {
+            try Data(base64Encoded: raw)!.write(to: root.appendingPathComponent(name))
+        }
+        try JSONSerialization.data(withJSONObject: pack["manifest"]!).write(to: root.appendingPathComponent("manifest.json"))
+        let player = FramePlayer(root: root)
+        let a = player.sample("work", trigger: 0, ms: 0, fallback: 0).0
+        let b = player.sample("work", trigger: 0, ms: 30, fallback: 0).0
+        precondition(a != nil && b != nil && a !== b)
+        precondition(player.sample("work", trigger: 0, ms: 100, fallback: 0).0 === a)
+        precondition(player.sample("done", trigger: 0, ms: 120, fallback: 0).0 != nil)
+        precondition(player.sample("done", trigger: 0, ms: 220, fallback: 0).0 == nil)
+        precondition(player.sample("done", trigger: 1, ms: 225, fallback: 0).0 != nil)
+        try Data([0]).write(to: root.appendingPathComponent("b.png"))
+        let bad = FramePlayer(root: root).sample("work", trigger: 0, ms: 0, fallback: 0)
+        precondition(bad.0 == nil && bad.1 == 1)
+        let first = NSImage(size: NSSize(width: 2, height: 2))
+        let last = NSImage(size: first.size)
+        let loop = FramePlayer.Clip(pictures: [first, last], ends: [30, 100], loop: true)
+        precondition(loop.at(0) === first && loop.at(29) === first && loop.at(30) === last)
+        precondition(loop.at(99) === last && loop.at(100) === first)
+        precondition(FramePlayer.Clip(pictures: [first], ends: [100], loop: false).at(100) == nil)
         let companion = Companion(home: out)
         companion.applicationDidFinishLaunching(Notification(name: NSApplication.didFinishLaunchingNotification))
         let window = companion.window

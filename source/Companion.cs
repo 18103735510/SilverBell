@@ -12,7 +12,7 @@ partial class Dragon {
  long lowUntil;
  long lastNotice=-60000;
  string pendingAlert="";
- bool pendingAlertIsNote;
+ bool pendingAlertIsNote,pendingQuota;
  DateTime alertExpiry;
  string RecentProgress(){
   if(string.IsNullOrWhiteSpace(note))return StatusText();
@@ -21,14 +21,14 @@ partial class Dragon {
   if(limit<s.Length&&char.IsHighSurrogate(s[limit-1]))limit--;
   return s.Substring(0,limit)+(limit<s.Length?"…":"");
  }
- void Notify(string text,bool fromNote=false){
+ void Notify(string text,bool fromNote=false,bool quota=false){
   if(!notifications.Checked||!Visible)return;
-  pendingAlert=text;pendingAlertIsNote=fromNote;alertExpiry=DateTime.UtcNow.AddSeconds(14);
+  pendingAlert=text;pendingAlertIsNote=fromNote;pendingQuota=quota;alertExpiry=DateTime.UtcNow.AddSeconds(14);
  }
  void FlushNotice(){
   if(pendingAlert==""||journal!=null&&journal.Visible||menu.Visible||details.DropDown.Visible||drag||!Visible)return;
   if(pendingAlertIsNote&&!Foreground()){pendingAlert="";return;}
-  if(DateTime.UtcNow> alertExpiry||!notifications.Checked){pendingAlert="";return;}
+  if(DateTime.UtcNow> alertExpiry||!notifications.Checked||pendingQuota&&!limits.Low){pendingAlert="";return;}
   if(clock.ElapsedMilliseconds-began<life+350)return;
   string text=pendingAlert;pendingAlert="";lastNotice=clock.ElapsedMilliseconds;Say(text);
  }
@@ -41,7 +41,7 @@ partial class Dragon {
   }
   if(ended&&!aborted){if(notifications.Checked&&(!only||!away))Sound(4);if(!Special)Reward();}else if(ended)Treat(2,"",4);
   if(limits.Low&&!wasLow)lowUntil=clock.ElapsedMilliseconds+7000;
-  if(limits.Low&&!wasLow)Notify("额度快用完啦。"+(limits.shortTerm.Valid&&limits.shortTerm.pct<=15?"5 小时还剩 "+five:"本周还剩 "+week)+"。");
+  if(limits.Low&&!wasLow)Notify("额度快用完啦。"+(limits.shortTerm.Valid&&limits.shortTerm.pct<=15?"5 小时还剩 "+five:"本周还剩 "+week)+"。",false,true);
   else if(cap>0&&oldUsed>0&&oldUsed<cap*.85&&used>=cap*.85)Notify("上下文已用 "+ContextPct+"，要不要整理一下进度？");
   else if(ended&&away)Notify(aborted?"任务已中止。":"这轮已经完成，结果在 Codex 里等你。");
   else if(ended)Notify(aborted?"这一轮停下啦，我先陪你歇一会儿。":Special&&bonusFace==7?bonusText:Season("finish","这一轮结束啦，去看看结果吧。"));
@@ -73,7 +73,7 @@ partial class Dragon {
      panel.Items.Add(row);
     }
    }
-   Reading(0,selected.Length==0?"等待选择本地对话":StatusText()+"   ·   "+selected.Substring(0,Math.Min(8,selected.Length)));
+   Reading(0,selected.Length==0?"会话未知 · 请检查多窗口或多账号":StatusText()+"   ·   "+selected.Substring(0,Math.Min(8,selected.Length)));
    bool valid=speed>0&&measuredMs>0;
    Reading(1,valid?(Rate.StartsWith("—")?"上次估速":"最近 "+rates.Count+" 段")+"  ≈"+speed.ToString("0.0")+" t/s   ·   "+accepted.ToLocalTime().ToString("HH:mm:ss"):
      last==DateTime.MinValue?"等待输出结算":"片段过短或计时不完整");

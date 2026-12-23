@@ -1,18 +1,67 @@
-﻿param([switch]$Test,[switch]$ReuseWatcher)
-$ErrorActionPreference="Stop"
-Push-Location (Split-Path -Parent $PSScriptRoot)
-try {
- if(!$ReuseWatcher){
- & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /optimize+ /define:WATCHER /out:plugins\silverbell\bin\SilverBellWindow.exe source\HostInfo.cs setup\WindowState.cs setup\WindowWatch.cs
- if($LASTEXITCODE){throw "watcher build failed"}
+﻿param([switch]$Test,[string]$Output)
+$ErrorActionPreference='Stop'
+$repo=Split-Path -Parent $PSScriptRoot
+$work=Join-Path ([IO.Path]::GetTempPath()) ("SilverBell-build-"+[guid]::NewGuid().ToString('N'))
+$stage=Join-Path $work 'stage'
+$plugin=Join-Path $stage 'plugins\silverbell'
+$version=[regex]::Match((Get-Content "$repo\source\Release.cs" -Raw),'Version="(\d+\.\d+\.\d+)"').Groups[1].Value
+if(!$version){throw 'Missing release version'}
+if(!$Output){$Output=Join-Path $repo 'dist'}
+New-Item -Type Directory -Path "$plugin\bin" -Force|Out-Null
+New-Item -Type Directory -Path $Output -Force|Out-Null
+$Output=(Resolve-Path $Output).Path
+$target=Join-Path $Output "SilverBell-$version-rc.1-windows-x64.exe"
+if(Test-Path -LiteralPath $target){throw "Use a fresh output directory: $target"}
+$cc="$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+function Compile([string[]]$arguments){
+ & $cc /nologo /optimize+ @arguments
+ if($LASTEXITCODE){throw 'Compiler failed'}
+}
+Push-Location $repo
+try{
+ Copy-Item .agents $stage -Recurse
+ foreach($name in '.codex-plugin','assets','skills'){Copy-Item "plugins\silverbell\$name" $plugin -Recurse}
+ $metadata="$plugin\.codex-plugin\plugin.json"
+ $json=Get-Content $metadata -Raw -Encoding UTF8|ConvertFrom-Json
+ $json.version=$version
+ [IO.File]::WriteAllText($metadata,($json|ConvertTo-Json -Depth 15),(New-Object Text.UTF8Encoding($false)))
+ # No tracked or previously built executable enters this directory.
+ New-Item -Type Directory "$work\src"|Out-Null
+ Copy-Item source\*.cs,source\build.cmd,source\pet.png,source\extra.png "$work\src"
+ & "$work\src\build.cmd"
+ if($LASTEXITCODE){throw 'Pet build failed'}
+ Copy-Item "$work\src\DragonDock.exe" "$plugin\bin"
+ Compile @('/target:winexe','/define:WATCHER',"/out:$plugin\bin\SilverBellWindow.exe",'source\Release.cs','source\HostInfo.cs','setup\WindowState.cs','setup\WindowWatch.cs')
+ & .\Verify.ps1 -Root $stage -ExpectedVersion $version
+ if($LASTEXITCODE){throw 'Staged verification failed'}
+ $params=@('/r:System.Web.Extensions.dll','source\Release.cs','setup\Setup.cs','setup\Window.cs','setup\Activation.cs')
+ $bundle=Get-ChildItem -LiteralPath $stage -File -Recurse -Force
+ foreach($item in $bundle){
+  $relative=$item.FullName.Substring($stage.Length+1).Replace('\','/')
+  $params+="/resource:$($item.FullName),pkg/$relative"
  }
- $params=@('/nologo','/optimize+','/r:System.Web.Extensions.dll')
- $bundle=@('.agents/plugins/marketplace.json','plugins/silverbell/.codex-plugin/plugin.json','plugins/silverbell/assets/silverbell.png','plugins/silverbell/bin/DragonDock.exe','plugins/silverbell/bin/SilverBellWindow.exe','plugins/silverbell/skills/silverbell/SKILL.md')
- foreach($item in $bundle){$params+="/resource:$($item.Replace('/','\')),pkg/$item"}
- if($Test){$params+=@('/target:exe','/main:Tester','/out:..\SetupCheck.exe','setup\SetupCheck.cs')}
- else{$params+=@('/target:winexe','/out:..\SilverBell-Setup.exe')}
- $params+=@('setup\Setup.cs','setup\Window.cs','setup\Activation.cs')
- & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" @params
- if($LASTEXITCODE){throw 'compile failed'}
+ if($Test){
+  Compile (@('/target:exe','/define:SETUP_TEST','/main:Tester',"/out:$work\SetupCheck.exe",'setup\SetupCheck.cs')+$params)
+  & "$work\SetupCheck.exe"
+  if($LASTEXITCODE){throw 'Isolated setup check failed'}
+ }
+ Compile (@('/target:winexe',"/out:$work\Setup.exe")+$params)
+ $exe=[Reflection.Assembly]::Load([IO.File]::ReadAllBytes("$work\Setup.exe"))
+ if($exe.GetName().Version.ToString(3) -ne $version -or $exe.GetManifestResourceNames().Count -ne $bundle.Count){throw 'Invalid installer metadata'}
+ $extract=Join-Path $work 'extracted'
+ foreach($item in $bundle){
+  $rel=$item.FullName.Substring($stage.Length+1)
+  $path=Join-Path $extract $rel
+  New-Item -Type Directory -Path (Split-Path $path) -Force|Out-Null
+  $src=$exe.GetManifestResourceStream('pkg/'+$rel.Replace('\','/'))
+  $dst=[IO.File]::Create($path)
+  try{$src.CopyTo($dst)}finally{$dst.Dispose();$src.Dispose()}
+  if((Get-FileHash $path).Hash -ne (Get-FileHash $item.FullName).Hash){throw "Embedded file mismatch $rel"}
+ }
+ & .\Verify.ps1 -Root $extract -ExpectedVersion $version
+ if($LASTEXITCODE){throw 'Extracted verification failed'}
+ Copy-Item "$work\Setup.exe" $target
+ $hash=(Get-FileHash $target).Hash
+ "$hash  $(Split-Path $target -Leaf)"|Set-Content "$target.sha256" -Encoding Ascii
+ Write-Host "PASS fresh Windows installer $target $hash"
 }finally{Pop-Location}
-

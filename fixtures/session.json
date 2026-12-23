@@ -1,0 +1,418 @@
+{
+  "routes": [
+    {
+      "windows": 1,
+      "routes": [
+        "/local/01234567-89ab-cdef-0123-456789abcdef",
+        "/local/01234567-89AB-CDEF-0123-456789ABCDEF?x",
+        "/local/01234567-89ab-cdef-0123-456789abcdef"
+      ],
+      "expected": "01234567-89ab-cdef-0123-456789abcdef"
+    },
+    {
+      "windows": 1,
+      "routes": [
+        "/local/01234567-89ab-cdef-0123-456789abcdef",
+        "/local/01234567-89ab-cdef-0123-456789abcdef",
+        "/local/01234567-89ab-cdef-0123-456789abcde0"
+      ],
+      "expected": ""
+    },
+    {
+      "windows": 1,
+      "routes": [
+        "/local/01234567-89ab-cdef-0123-456789abcdef",
+        "/settings"
+      ],
+      "expected": ""
+    },
+    {
+      "windows": 2,
+      "routes": [
+        "/local/01234567-89ab-cdef-0123-456789abcdef"
+      ],
+      "expected": ""
+    },
+    {
+      "windows": 0,
+      "routes": [
+        "/local/01234567-89ab-cdef-0123-456789abcdef"
+      ],
+      "expected": ""
+    },
+    {
+      "windows": 1,
+      "routes": [],
+      "expected": ""
+    },
+    {
+      "windows": 1,
+      "routes": [
+        "/local/01234567-89ab-cdef-0123-456789abcde0"
+      ],
+      "expected": "01234567-89ab-cdef-0123-456789abcde0"
+    }
+  ],
+  "events": [
+    {
+      "low": true,
+      "event": {
+        "padding": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "payload": {
+          "info": {
+            "last_token_usage": {
+              "total_tokens": 50
+            },
+            "model_context_window": 200
+          },
+          "rate_limits": {
+            "limit_id": "codex",
+            "primary": {
+              "window_minutes": 300,
+              "used_percent": 85,
+              "resets_at": 4102444800
+            }
+          },
+          "type": "token_count"
+        },
+        "type": "event_msg",
+        "timestamp": "2025-01-01T00:00:01Z"
+      }
+    },
+    {
+      "low": false,
+      "event": {
+        "padding": "",
+        "payload": {
+          "info": {
+            "last_token_usage": {
+              "total_tokens": 50
+            },
+            "model_context_window": 200
+          },
+          "rate_limits": {
+            "limit_id": "other",
+            "primary": {
+              "window_minutes": 300,
+              "used_percent": 90,
+              "resets_at": 4102444800
+            }
+          },
+          "type": "token_count"
+        },
+        "type": "event_msg",
+        "timestamp": "2025-01-01T00:00:02Z"
+      }
+    },
+    {
+      "low": false,
+      "event": {
+        "padding": "",
+        "payload": {
+          "info": {
+            "last_token_usage": {
+              "total_tokens": 50
+            },
+            "model_context_window": 200
+          },
+          "rate_limits": {
+            "limit_id": null,
+            "primary": {
+              "window_minutes": 300,
+              "used_percent": 85,
+              "resets_at": 4102444800
+            }
+          },
+          "type": "token_count"
+        },
+        "type": "event_msg",
+        "timestamp": "2025-01-01T00:00:03Z"
+      }
+    },
+    {
+      "low": true,
+      "event": {
+        "padding": "",
+        "payload": {
+          "info": {
+            "last_token_usage": {
+              "total_tokens": 50
+            },
+            "model_context_window": 200
+          },
+          "rate_limits": {
+            "limit_id": "codex",
+            "primary": {
+              "window_minutes": 10080,
+              "used_percent": 95,
+              "resets_at": 4102444800
+            }
+          },
+          "type": "token_count"
+        },
+        "type": "event_msg",
+        "timestamp": "2025-01-01T00:00:04Z"
+      }
+    },
+    {
+      "low": true,
+      "event": {
+        "padding": "",
+        "payload": {
+          "info": {
+            "last_token_usage": {
+              "total_tokens": 50
+            },
+            "model_context_window": 200
+          },
+          "rate_limits": null,
+          "type": "token_count"
+        },
+        "type": "event_msg",
+        "timestamp": "2025-01-01T00:00:03Z"
+      }
+    },
+    {
+      "low": false,
+      "event": {
+        "padding": "",
+        "payload": {
+          "info": {
+            "last_token_usage": {
+              "total_tokens": 50
+            },
+            "model_context_window": 200
+          },
+          "rate_limits": {
+            "limit_id": "codex",
+            "primary": {
+              "window_minutes": 300,
+              "used_percent": 95,
+              "resets_at": 1
+            }
+          },
+          "type": "token_count"
+        },
+        "type": "event_msg",
+        "timestamp": "2025-01-01T00:00:05Z"
+      }
+    },
+    {
+      "low": true,
+      "event": {
+        "padding": "",
+        "payload": {
+          "info": {
+            "last_token_usage": {
+              "total_tokens": 50
+            },
+            "model_context_window": 200
+          },
+          "rate_limits": {
+            "limit_id": "codex",
+            "primary": {
+              "window_minutes": 300,
+              "used_percent": 100,
+              "resets_at": 4102444800
+            }
+          },
+          "type": "token_count"
+        },
+        "type": "event_msg",
+        "timestamp": "2025-01-01T00:00:06Z"
+      }
+    },
+    {
+      "low": false,
+      "event": {
+        "padding": "",
+        "payload": {
+          "info": {
+            "last_token_usage": {
+              "total_tokens": 50
+            },
+            "model_context_window": 200
+          },
+          "rate_limits": null,
+          "type": "token_count"
+        },
+        "type": "event_msg",
+        "timestamp": "2025-01-01T00:00:07Z"
+      }
+    },
+    {
+      "low": false,
+      "event": {
+        "padding": "",
+        "payload": {
+          "info": {
+            "last_token_usage": {
+              "total_tokens": 50
+            },
+            "model_context_window": 200
+          },
+          "rate_limits": {
+            "limit_id": "codex",
+            "primary": {
+              "window_minutes": 300,
+              "used_percent": 84.99,
+              "resets_at": 4102444800
+            }
+          },
+          "type": "token_count"
+        },
+        "type": "event_msg",
+        "timestamp": "2025-01-01T00:00:08Z"
+      }
+    },
+    {
+      "low": false,
+      "event": {
+        "padding": "",
+        "payload": {
+          "info": {
+            "last_token_usage": {
+              "total_tokens": 50
+            },
+            "model_context_window": 200
+          },
+          "rate_limits": {
+            "limit_id": "codex",
+            "primary": {
+              "window_minutes": 300,
+              "used_percent": true,
+              "resets_at": 4102444800
+            }
+          },
+          "type": "token_count"
+        },
+        "type": "event_msg",
+        "timestamp": "2025-01-01T00:00:09Z"
+      }
+    },
+    {
+      "low": false,
+      "event": {
+        "padding": "",
+        "payload": {
+          "info": {
+            "last_token_usage": {
+              "total_tokens": 50
+            },
+            "model_context_window": 200
+          },
+          "rate_limits": {
+            "limit_id": "codex",
+            "primary": {
+              "window_minutes": 300,
+              "used_percent": 99,
+              "resets_at": null
+            }
+          },
+          "type": "token_count"
+        },
+        "type": "event_msg",
+        "timestamp": "2025-01-01T00:00:10Z"
+      }
+    },
+    {
+      "low": false,
+      "event": {
+        "padding": "",
+        "payload": {
+          "info": {
+            "last_token_usage": {
+              "total_tokens": 50
+            },
+            "model_context_window": 200
+          },
+          "rate_limits": {
+            "limit_id": "codex",
+            "primary": {
+              "window_minutes": 60,
+              "used_percent": 99,
+              "resets_at": 4102444800
+            }
+          },
+          "type": "token_count"
+        },
+        "type": "event_msg",
+        "timestamp": "2025-01-01T00:00:11Z"
+      }
+    },
+    {
+      "low": false,
+      "event": {
+        "padding": "",
+        "payload": {
+          "info": {
+            "last_token_usage": {
+              "total_tokens": 50
+            },
+            "model_context_window": 200
+          },
+          "rate_limits": {
+            "limit_id": "codex",
+            "primary": {
+              "window_minutes": 300,
+              "used_percent": "99",
+              "resets_at": 4102444800
+            }
+          },
+          "type": "token_count"
+        },
+        "type": "event_msg",
+        "timestamp": "2025-01-01T00:00:12Z"
+      }
+    },
+    {
+      "low": false,
+      "event": {
+        "padding": "",
+        "payload": {
+          "info": {
+            "last_token_usage": {
+              "total_tokens": 50
+            },
+            "model_context_window": 200
+          },
+          "rate_limits": {
+            "limit_id": "codex",
+            "primary": {
+              "window_minutes": 300,
+              "used_percent": 101,
+              "resets_at": 4102444800
+            }
+          },
+          "type": "token_count"
+        },
+        "type": "event_msg",
+        "timestamp": "2025-01-01T00:00:13Z"
+      }
+    },
+    {
+      "low": false,
+      "event": {
+        "padding": "",
+        "payload": {
+          "info": {
+            "last_token_usage": {
+              "total_tokens": 50
+            },
+            "model_context_window": 200
+          },
+          "rate_limits": {
+            "primary": {
+              "window_minutes": 300,
+              "used_percent": 99,
+              "resets_at": 4102444800
+            }
+          },
+          "type": "token_count"
+        },
+        "type": "event_msg",
+        "timestamp": "2025-01-01T00:00:14Z"
+      }
+    }
+  ]
+}

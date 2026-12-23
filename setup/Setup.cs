@@ -25,7 +25,7 @@ sealed partial class Setup:Form {
  static void Init(){
   home=Environment.GetEnvironmentVariable("CODEX_HOME");
   if(string.IsNullOrEmpty(home))home=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),".codex");
-  cache=Path.Combine(home,@"plugins\cache\silverbell-local\silverbell\1.5.4");
+  cache=Path.Combine(home,@"plugins\cache\silverbell-local\silverbell",ReleaseInfo.Version);
   var bin=Path.Combine(local,@"OpenAI\Codex\bin");
   if(Directory.Exists(bin))cli=Directory.GetFiles(bin,"codex.exe",SearchOption.AllDirectories).OrderByDescending(File.GetLastWriteTimeUtc).FirstOrDefault();
   if(cli==null&&!Directory.Exists(cache))throw new Exception("未找到 Codex 桌面端附带的命令行工具，请先安装或更新 Codex。");
@@ -35,16 +35,20 @@ sealed partial class Setup:Form {
   p.Start();p.BeginErrorReadLine();return p;
  }
  static string Command(string args){
+#if SETUP_TEST
+  return Simulate(args);
+#else
   using(var p=Start(args)){
    p.StandardInput.Close();var output=p.StandardOutput.ReadToEndAsync();
    if(!p.WaitForExit(30000)){p.Kill();throw new Exception("Codex 响应超时，请稍后重试。");}
    if(p.ExitCode!=0)throw new Exception("Codex 未完成插件操作，请在插件目录检查银铃。");
    return output.Result;
   }
+#endif
  }
  static void CheckFiles(string root,bool package){
   var paths=files.Where(f=>f.StartsWith(prefix)).ToArray();
-  if(paths.Length!=5||Directory.GetFiles(root,"*",SearchOption.AllDirectories).Length!=5)throw new Exception("插件目录有缺失或额外的文件，已停止授权。");
+  if(paths.Length==0||Directory.GetFiles(root,"*",SearchOption.AllDirectories).Length!=paths.Length)throw new Exception("插件目录有缺失或额外的文件，已停止授权。");
   foreach(var f in paths){
    using(var a=Resource(f))using(var b=File.OpenRead(Path.Combine(root,f.Substring(prefix.Length))))using(var sha=SHA256.Create())
     if(!sha.ComputeHash(a).SequenceEqual(sha.ComputeHash(b)))throw new Exception("本机银铃和安装包版本不一致，未修改授权。");
@@ -67,7 +71,7 @@ sealed partial class Setup:Form {
   Version previous;
   if((string)metadata["name"]!="silverbell"||!Version.TryParse((string)metadata["version"],out previous))
    throw new Exception("本地插件源标识异常。");
-  if(previous>=new Version("1.5.4")){
+  if(previous>=new Version(ReleaseInfo.Version)){
    CheckFiles(folder,true);Command("plugin add "+id+" --json");CheckFiles(cache,false);return;
   }
   var parent=Path.Combine(local,"SilverBell");
@@ -101,7 +105,7 @@ sealed partial class Setup:Form {
     if(!sha.ComputeHash(src).SequenceEqual(sha.ComputeHash(dst)))throw new Exception("本地插件源与向导版本不一致，未执行安装。");
    InstallExisting(existing);return;
   }
-  var root=Path.Combine(local,"SilverBell","marketplace-1.5.4");
+  var root=Path.Combine(local,"SilverBell","marketplace-"+ReleaseInfo.Version);
   if(Directory.Exists(root))root+="-"+Guid.NewGuid().ToString("N");
   InstallFrom(root);
   Command("plugin marketplace add \""+root+"\"");

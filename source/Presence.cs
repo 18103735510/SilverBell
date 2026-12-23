@@ -13,6 +13,7 @@ partial class Dragon{
  string Strip{
   get{
    if(unread)return aborted?"已中止":"已完成";
+   if(selected==""&&!Busy)return "会话未知";
    string value=Rate;
    if(away&&Busy&&value.StartsWith("—"))return executing||waitingTool?"执行中":"思考中";
    return value;

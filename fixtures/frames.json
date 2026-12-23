@@ -1,0 +1,39 @@
+{
+  "files": {
+    "a.png": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAADklEQVR4nGNgAIL/QAQABQQB/2JtIyYAAAAASUVORK5CYII=",
+    "b.png": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAADUlEQVR4nGNgAIP//wEDBgH/ZwOdIgAAAABJRU5ErkJggg=="
+  },
+  "manifest": {
+    "version": 1,
+    "clips": {
+      "work": {
+        "fallback": "work",
+        "loop": true,
+        "frames": [
+          {
+            "file": "a.png",
+            "ms": 30
+          },
+          {
+            "file": "b.png",
+            "ms": 70
+          }
+        ]
+      },
+      "done": {
+        "fallback": "work",
+        "loop": false,
+        "frames": [
+          {
+            "file": "a.png",
+            "ms": 30
+          },
+          {
+            "file": "b.png",
+            "ms": 70
+          }
+        ]
+      }
+    }
+  }
+}

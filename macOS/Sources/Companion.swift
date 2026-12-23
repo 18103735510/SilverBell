@@ -77,16 +77,17 @@ final class Companion: NSObject, NSApplicationDelegate {
             absentTicks += 1
             if absentTicks >= 6 && !inDialog { NSApp.terminate(nil); return }
         }
-        if follow || pet.folded { host = running ? codexFrame() : nil }
+        let desktop = codexWindows()
+        if follow || pet.folded { host = desktop.host }
         place()
         if Date() > replyUntil { hideBubble() }
         if polling { return }
         polling = true
         queue.async { [self] in
-            let latest = monitor.poll()
+            let latest = monitor.poll(windows: desktop.frames.count)
             DispatchQueue.main.async { [self] in
                 polling = false
-                update(latest)
+                update(codexWindows().identifiers == desktop.identifiers ? latest : Snapshot(connection: "窗口变化 · 会话未知"))
             }
         }
     }
@@ -139,7 +140,8 @@ final class Companion: NSObject, NSApplicationDelegate {
             let hour = Calendar.current.component(.hour, from: Date())
             pose = state.low ? .sad : (hour >= 23 || hour < 6 ? .sleepy : .waiting)
         }
-        let label = state.id.isEmpty ? "未连接" : phase.rawValue
+        let label = state.id.isEmpty ? "未知" : phase.rawValue
+        if line.isEmpty { pet.reaction = nil }
         let display: Pose = !line.isEmpty && !phase.ended ? .happy : pose
         if pet.pose != display || pet.phase != phase || pet.label != label || pet.percent != state.percent || pet.low != state.low {
             pet.pose = display
@@ -251,16 +253,21 @@ final class Companion: NSObject, NSApplicationDelegate {
         acknowledged = true
         if Date().timeIntervalSince(lastTap) > 0.6 { record("taps", increment: 1) }
         lastTap = Date()
-        if count >= 3 { say("rapid") }
-        else if held { say("pat") }
-        else if pet.pose == .sleepy { say("wake") }
-        else if state.phase == .tool && y > 109 && x < 92 { say("laptop") }
-        else if y > 121 { say("hand") }
-        else if y < 36 && (66...112).contains(x) { say("curl") }
-        else if y < 62 && (x < 61 || x > 115) { say("horn") }
-        else if y < 102 && (x < 48 || x > 128) { say("ear") }
-        else if y >= 81 { say("cheek") }
-        else { say("head") }
+        func react(_ key: String, _ action: String? = nil) {
+            pet.trigger &+= 1
+            pet.reaction = "tap_" + (action ?? key)
+            say(key)
+        }
+        if count >= 3 { react("rapid") }
+        else if held { react("pat", "hold") }
+        else if pet.pose == .sleepy { react("wake") }
+        else if state.phase == .tool && y > 109 && x < 92 { react("laptop") }
+        else if y > 121 { react("hand") }
+        else if y < 36 && (66...112).contains(x) { react("curl") }
+        else if y < 62 && (x < 61 || x > 115) { react("horn") }
+        else if y < 102 && (x < 48 || x > 128) { react("ear") }
+        else if y >= 81 { react("cheek", x < 90 ? "left_cheek" : "right_cheek") }
+        else { react("head") }
     }
 
     private func record(_ name: String, increment: Int) {

@@ -2,12 +2,17 @@
 param(
     [Parameter(Mandatory = $true)]
     [ValidateNotNullOrEmpty()]
-    [string]$Root
+    [string]$Root,
+    [string]$ExpectedVersion
 )
 
 Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
 
+if (!$ExpectedVersion) {
+    $ExpectedVersion=[regex]::Match((Get-Content (Join-Path $PSScriptRoot 'source/Release.cs') -Raw),'Version="(\d+\.\d+\.\d+)"').Groups[1].Value
+    if(!$ExpectedVersion){throw 'Missing release version'}
+}
 $script:Failures = New-Object System.Collections.Generic.List[string]
 
 function Add-Failure {
@@ -141,6 +146,15 @@ if (-not (Test-Path -LiteralPath $skillPath -PathType Leaf)) {
     Add-Failure "Required file not found: $skillPath"
 }
 
+if ($ExpectedVersion) {
+    if ($pluginJson.version -ne $ExpectedVersion) { Add-Failure 'Plugin version mismatch' }
+    foreach($name in 'DragonDock.exe','SilverBellWindow.exe'){
+        $path = Join-Path $basePath "plugins\silverbell\bin\$name"
+        if (!(Test-Path -LiteralPath $path) -or [Reflection.AssemblyName]::GetAssemblyName($path).Version.ToString(3) -ne $ExpectedVersion) {
+            Add-Failure "Missing or stale binary $name"
+        }
+    }
+}
 if ($script:Failures.Count -eq 0) {
     Write-Output "PASS: silverbell package verification succeeded."
     exit 0

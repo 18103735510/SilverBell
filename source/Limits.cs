@@ -3,31 +3,44 @@ using System.Text.RegularExpressions;
 using System.Globalization;
 using System.Web.Script.Serialization;
 using System.Collections.Generic;
+using Map=System.Collections.Generic.Dictionary<string,object>;
 class Limits {
  internal class Window {
   internal double pct=-1;
   internal long reset;
   internal DateTime stamp;
-  internal bool Valid {get{return pct>=0&&(reset==0||reset>DateTimeOffset.UtcNow.ToUnixTimeSeconds());}}
+  internal bool Valid {get{return pct>=0&&reset>DateTimeOffset.UtcNow.ToUnixTimeSeconds()&&reset<=253402300799L;}}
   public override string ToString(){return Valid?pct.ToString("0.#",CultureInfo.InvariantCulture)+"%":"—";}
  }
  internal Window shortTerm=new Window(),weekly=new Window();
  internal bool Low {get {return (shortTerm.Valid&&shortTerm.pct<=15)||(weekly.Valid&&weekly.pct<=15);}}
- internal void Read(string line,DateTime t){
-  int idx=line.IndexOf("\"rate_limits\":{",StringComparison.Ordinal);
-  if(idx<0)return;
-  string text=line.Substring(idx,Math.Min(2700,line.Length-idx));
-  foreach(Match match in Regex.Matches(text,"\"(?:primary|secondary)\":\\{([^{}]{1,500})\\}")){
-   string v=match.Groups[1].Value;
-   double spent;long reset=0;
-   if(!double.TryParse(Regex.Match(v,"\"used_percent\":([0-9.]+)").Groups[1].Value,NumberStyles.Float,CultureInfo.InvariantCulture,out spent)||spent<0||spent>100)continue;
-   long.TryParse(Regex.Match(v,"\"resets_at\":(\\d+)").Groups[1].Value,out reset);
-   string minutes=Regex.Match(v,"\"window_minutes\":(\\d+)").Groups[1].Value;
-   Window w=minutes=="300"?shortTerm:minutes=="10080"?weekly:null;
-   if(w==null||t<w.stamp)continue;
-   w.pct=Math.Round(100-spent,2);w.reset=reset;w.stamp=t;
+ DateTime latest;
+ static object Get(Map m,string name){
+  object v;return m!=null&&m.TryGetValue(name,out v)?v:null;
+ }
+ static long Integer(object v){return v is int||v is long?Convert.ToInt64(v):-1;}
+ internal void Apply(Map payload,DateTime t){
+  if(t<latest)return;
+  latest=t;shortTerm=new Window();weekly=new Window();
+  var limits=Get(payload,"rate_limits") as Map;
+  if((Get(limits,"limit_id") as string)!="codex")return;
+  foreach(string key in new[]{"primary","secondary"}){
+   var item=Get(limits,key) as Map;
+   long minutes=Integer(Get(item,"window_minutes"));
+   var w=minutes==300?shortTerm:minutes==10080?weekly:null;
+   var raw=Get(item,"used_percent");
+   if(w==null||!(raw is int||raw is long||raw is decimal||raw is double))continue;
+   double spent=Convert.ToDouble(raw);
+   if(!(spent>=0&&spent<=100))continue;
+   w.pct=100-spent;w.reset=Integer(Get(item,"resets_at"));w.stamp=t;
   }
  }
+#if SILVER_TEST
+ internal void Read(string line,DateTime t){
+  try{Apply(new JavaScriptSerializer().DeserializeObject(line) as Map,t);}
+  catch(ArgumentException){}
+ }
+#endif
 }
 partial class Dragon {
  Limits limits=new Limits();

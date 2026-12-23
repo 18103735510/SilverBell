@@ -67,7 +67,12 @@ partial class Dragon {
  catch(ArgumentException){return false;}catch(System.ComponentModel.Win32Exception){return false;}
  }
  void Poll(){
- try{Follow(SelectedChat.Read(Path.Combine(Path.GetDirectoryName(root),".codex-global-state.sqlite")));}
+ try{
+#if !SILVER_TEST
+  if(UniqueHost()==IntPtr.Zero){Follow("");return;}
+#endif
+  Follow(SelectedChat.Read(Path.Combine(Path.GetDirectoryName(root),".codex-global-state.sqlite")));
+ }
  catch(IOException){Follow(null);}catch(UnauthorizedAccessException){Follow(null);}
  }
  void Save(){

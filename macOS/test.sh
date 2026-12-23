@@ -6,10 +6,13 @@ swiftc -module-cache-path "$PWD/build/cache" Sources/Session.swift Tests/Session
 build/session-test
 plutil -lint Info.plist
 python3 - <<'PY'
-import json, plistlib
+import json, plistlib, re
 with open("Info.plist","rb") as f:
     version = plistlib.load(f)["CFBundleShortVersionString"]
-with open("plugins/silverbell-mac/.codex-plugin/plugin.json") as f:
+with open("../source/Release.cs", encoding="utf-8-sig") as f:
+    if re.search(r'Version="([0-9.]+)"', f.read()).group(1) != version:
+        raise SystemExit("Windows and macOS version mismatch")
+with open("plugins/silverbell-mac/.codex-plugin/plugin.json", encoding="utf-8") as f:
     if version != json.load(f)["version"]:
         raise SystemExit("Mac plugin and bundle version mismatch")
 PY
