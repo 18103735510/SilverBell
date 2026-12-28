@@ -47,7 +47,9 @@ sealed partial class Setup:Form {
 #else
   using(var p=Start(args)){
    p.StandardInput.Close();var output=p.StandardOutput.ReadToEndAsync();
-   if(!p.WaitForExit(30000)){p.Kill();throw new Exception("Codex 响应超时，请稍后重试。");}
+   // Copying a full animation set can take longer on slow disks.
+   int timeout=args.StartsWith("plugin add ",StringComparison.Ordinal)?120000:30000;
+   if(!p.WaitForExit(timeout)){p.Kill();throw new Exception("Codex 响应超时，请稍后重试。");}
    if(p.ExitCode!=0)throw new Exception("Codex 未完成插件操作，请在插件目录检查银铃。");
    return output.Result;
   }

@@ -8,8 +8,8 @@
 | --- | --- |
 | Windows | Test.ps1 通过 174 项播放器检查、80 对鼠标消息、16 步任务状态、收起完成和中止、手账与设置恢复、模拟升级失败和回退。当前回归覆盖单屏六处定位，另有负坐标测试。 |
 | Windows 完整动作 | 在测试生成的目录运行 Probe.exe 并传入 R1 目录。23 个动作共 1,317 帧，100% 和 150% 合计 2,634 次绘制。一次本机测试绘制耗时 P95 为 3.21 ms，缓存峰值 198,049,792 字节。摸头松开至首个正确画面冷 49 ms、热 15 ms。窗口消息与渲染耗时不含物理显示延迟。 |
-| Windows 安装 | 从本地完整安装包解出 1,009 个文件。独立 CODEX_HOME 使用真实 Codex CLI 注册 2.0.0，再升级至 2.0.1。缓存 1,008 个文件与包内一致。包内 DragonDock.exe --preview 通过。未修改真实账户或注册实际登录项。 |
-| macOS | [Apple Silicon 原生回归](https://github.com/JJDBT/SilverBell/actions/runs/52301636181) 验证 Swift 编译、SQLite 会话、分块日志、AppKit 浮窗、触摸、收起与两档比例的渲染，以及临时签名和 ZIP 解包。这次基线使用合成动画。 |
+| Windows 安装 | 从本地完整安装包解出 1,009 个文件。独立 CODEX_HOME 使用真实 Codex CLI 注册 2.0.0，再升级至 2.0.1。缓存 1,008 个文件与包内一致。包内 DragonDock.exe --preview 通过。另在临时账户目录调用完整向导的 Install 方法，两次独立构建首次安装分别约 12 秒与 19 秒，复查均约 0.8 秒。向导取消检查没有写入。未修改真实账户或注册实际登录项。 |
+| macOS | [Apple Silicon 原生回归](https://github.com/JJDBT/SilverBell/actions/runs/52304762102) 验证 Swift 编译、SQLite 会话、分块日志、AppKit 浮窗、触摸、收起与两档比例的渲染，以及临时签名和 ZIP 解包。这次基线使用合成动画。 |
 | 运行素材 | 13 张原画摘要、2 张回退图集、两端支持的 24 个动作名。23 个必需动作有 1,002 个不同路径的透明 PNG，medal 是可选静态姿势。维护者已确认本项目的非商业分发范围，见 [署名](NOTICE.md)。 |
 | 完整包 | [按提交查看最终原生构建](https://github.com/JJDBT/SilverBell/actions/workflows/macos.yml)。Windows 复验安装器内嵌文件及播放器，Mac 重读应用内 23 个动作，核对首末帧、时长、循环和重触发，并检查解压后启动入口。发行附件复用同一提交通过的两个构建。 |
 

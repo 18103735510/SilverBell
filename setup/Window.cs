@@ -55,7 +55,7 @@ partial class Setup {
  }
  async void Apply(bool off){
   if(busy)return;
-  busy=true;consent.Enabled=cancel.Enabled=details.Enabled=showPet.Enabled=false;status.Text="正在检查本地插件和窗口监听器…";
+  busy=true;consent.Enabled=cancel.Enabled=details.Enabled=showPet.Enabled=false;status.Text=off?"正在关闭窗口监听器…":"正在复制并校验插件和动画，首次安装可能需要一两分钟…";
   try{
    await Task.Run(()=>{if(off)Disable();else Enable();});
    heading.Text=off?"已关闭自动启动":"已开启窗口陪伴";

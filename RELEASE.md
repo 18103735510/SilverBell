@@ -12,7 +12,7 @@ git -C runtime rev-parse HEAD
 python3 tools/runtime-pack.py runtime/animations
 ```
 
-Windows 上可将 python3 换成 python。核对提交 `348610ddd846398aa85b9d24bdfea5598ef06c14`。两个平台都只提取清单和引用的 PNG，并按相对路径与逐文件 SHA-256 复核整个包。不要把工坊和个人素材放入构建输入。
+Windows 上可将 python3 换成 python。核对提交 `fb70edc1747ab05095ccd1016dabe78760731e5d`。两个平台都只提取清单和引用的 PNG，并按相对路径与逐文件 SHA-256 复核整个包。不要把工坊和个人素材放入构建输入。
 
 ## Windows
 

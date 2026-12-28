@@ -1,35 +1,74 @@
 name: SilverBell native checks
 on:
   push:
-    branches: [release/v2.0.1]
+    branches: ['release/**']
   pull_request:
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: silver-rc-${{ github.ref }}
+  group: silver-checks-${{ github.ref }}
   cancel-in-progress: true
+env:
+  ART_REV: fb70edc1747ab05095ccd1016dabe78760731e5d
 jobs:
   windows:
     runs-on: windows-2022
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
       - run: python tools/check-release.py
-      - name: Synthetic tests and clean installer round trip
+      - name: Synthetic tests and isolated setup rollback
         shell: powershell
         run: .\Test.ps1
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          repository: JJDBT/SilverBell
+          ref: ${{ env.ART_REV }}
+          path: runtime
+          persist-credentials: false
+      - name: Build and unpack full Windows installer
+        shell: powershell
+        run: .\setup\Build.ps1 -Animations runtime\animations -Output dist\windows
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: SilverBell-Windows
+          path: dist/windows/SilverBell-*.exe*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 5
   macos:
     runs-on: macos-15
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - name: Shared fixtures, native AppKit tests and bundle round trip
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          repository: JJDBT/SilverBell
+          ref: ${{ env.ART_REV }}
+          path: runtime
+          persist-credentials: false
+      - name: Swift, AppKit, 23 production clips and extracted app
         run: |
           test "$(uname -m)" = arm64
           python3 tools/check-release.py
-          bash macOS/package.sh
+          SILVERBELL_PACK="$PWD/runtime/animations" bash macOS/package.sh
+          mkdir -p dist/mac
+          cp macOS/build/candidate.*/SilverBell-*.zip macOS/build/candidate.*/SHA256SUMS-macOS.txt dist/mac/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: SilverBell-macOS
+          path: dist/mac/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 5
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: Mac-interface-samples
+          path: macOS/build/preview-*.png
+          if-no-files-found: error
+          retention-days: 5

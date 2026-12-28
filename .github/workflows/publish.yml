@@ -1,0 +1,58 @@
+name: Publish verified SilverBell packages
+on:
+  push:
+    tags: [v2.0.1]
+permissions: {}
+concurrency:
+  group: publish-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'JJDBT/SilverBell'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Select successful release build at the tagged main commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
+          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/macos.yml/runs?head_sha=$GITHUB_SHA&branch=release%2Fv2.0.1&event=push&status=success" --jq '.workflow_runs[0].id // empty')
+          test -n "$run"
+          echo "Reusing the tested packages from run $run at $GITHUB_SHA"
+          gh run download "$run" -n SilverBell-Windows -D packages
+          gh run download "$run" -n SilverBell-macOS -D packages
+      - name: Verify both archives and publish only after remote digest checks
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd packages
+          win="SilverBell-2.0.1-windows-x64.exe"
+          mac="SilverBell-2.0.1-macOS-arm64.zip"
+          test "$(stat -c %s "$win")" -gt 300000000
+          test "$(stat -c %s "$mac")" -gt 250000000
+          unzip -tq "$mac"
+          sha256sum "$win" "$mac" > SHA256SUMS.txt
+          test "$(awk '{print tolower($1)}' "$win.sha256")" = "$(sha256sum "$win" | cut -d' ' -f1)"
+          test "$(awk '{print tolower($1)}' SHA256SUMS-macOS.txt)" = "$(sha256sum "$mac" | cut -d' ' -f1)"
+          cat SHA256SUMS.txt
+          tag="$GITHUB_REF_NAME"
+          gh release create "$tag" --verify-tag --draft --title '银铃 SilverBell 2.0.1 · Windows 与 macOS' --notes-file ../RELEASE_NOTES-2.0.1.md "$win" "$mac" SHA256SUMS.txt
+          id=$(gh release view "$tag" --json databaseId --jq .databaseId)
+          gh api "repos/$GITHUB_REPOSITORY/releases/$id/assets" > assets.json
+          test "$(jq length assets.json)" = 3
+          for file in "$win" "$mac" SHA256SUMS.txt; do
+            digest=$(sha256sum "$file" | cut -d' ' -f1)
+            jq -e --arg file "$file" --arg digest "sha256:$digest" 'any(.[]; .name == $file and .state == "uploaded" and .digest == $digest)' assets.json
+          done
+          gh release edit "$tag" --draft=false --latest
+          gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq '{tag_name,draft,prerelease,html_url,assets:[.assets[]|{name,size,digest}]}'
+          test "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)" = "$tag"
