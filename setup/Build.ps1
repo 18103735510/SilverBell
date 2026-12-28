@@ -1,4 +1,4 @@
-param([switch]$Test,[string]$Output)
+param([switch]$Test,[string]$Output,[string]$Animations)
 $ErrorActionPreference='Stop'
 $repo=Split-Path -Parent $PSScriptRoot
 $work=Join-Path ([IO.Path]::GetTempPath()) ("SilverBell-build-"+[guid]::NewGuid().ToString('N'))
@@ -6,6 +6,7 @@ $stage=Join-Path $work 'stage'
 $plugin=Join-Path $stage 'plugins\silverbell'
 $version=[regex]::Match((Get-Content "$repo\source\Release.cs" -Raw),'Version="(\d+\.\d+\.\d+)"').Groups[1].Value
 if(!$version){throw 'Missing release version'}
+if($Animations){$Animations=(Resolve-Path -LiteralPath $Animations -ErrorAction Stop).Path}
 if(!$Output){$Output=Join-Path $repo 'dist'}
 New-Item -Type Directory -Path "$plugin\bin" -Force|Out-Null
 New-Item -Type Directory -Path $Output -Force|Out-Null
@@ -50,7 +51,23 @@ try{
   & "$work\SetupCheck.exe"
   if($LASTEXITCODE){throw 'Isolated setup check failed'}
  }
- Compile (@('/target:winexe',"/out:$work\Setup.exe")+$params)
+ if($Animations){
+  $frames=Join-Path $plugin 'bin\animations'
+  python tools/runtime-pack.py $Animations $frames
+  if($LASTEXITCODE){throw 'Release animation digest mismatch'}
+  $assets=@(Get-ChildItem -LiteralPath $frames -File -Recurse)
+  if($assets.Count -ne 1003){throw 'Unexpected runtime pack'}
+  $bundle=@($bundle)+$assets
+  # The compiler response file avoids the command-line length limit.
+  $rows=foreach($item in $assets){
+   $relative=$item.FullName.Substring($stage.Length+1).Replace('\','/')
+   '/resource:"'+$item.FullName+'",pkg/'+$relative
+  }
+  $rsp=Join-Path $work 'frames.rsp'
+  [IO.File]::WriteAllLines($rsp,[string[]]$rows,[Text.Encoding]::UTF8)
+  $params+="@$rsp"
+ }
+ Compile (@('/target:winexe','/platform:x64',"/out:$work\Setup.exe")+$params)
  $exe=[Reflection.Assembly]::Load([IO.File]::ReadAllBytes("$work\Setup.exe"))
  if($exe.GetName().Version.ToString(3) -ne $version -or $exe.GetManifestResourceNames().Count -ne $bundle.Count){throw 'Invalid installer metadata'}
  $extract=Join-Path $work 'extracted'
@@ -62,6 +79,20 @@ try{
   $dst=[IO.File]::Create($path)
   try{$src.CopyTo($dst)}finally{$dst.Dispose();$src.Dispose()}
   if((Get-FileHash $path).Hash -ne (Get-FileHash $item.FullName).Hash){throw "Embedded file mismatch $rel"}
+ }
+ if($Animations){
+  $bin=Join-Path $extract 'plugins\silverbell\bin'
+  python tools/runtime-pack.py "$bin\animations"
+  if($LASTEXITCODE){throw 'Extracted animations mismatch'}
+  & .\tools\Test-Animation.ps1 -Pack "$bin\animations"
+  if($env:GITHUB_ACTIONS -eq 'true'){
+   $env:SILVERBELL_ANIMATIONS="$bin\animations"
+   $env:CODEX_HOME=Join-Path $work 'empty-profile'
+   $preview=Start-Process -FilePath "$bin\DragonDock.exe" -ArgumentList '--preview' -WorkingDirectory $work -WindowStyle Hidden -PassThru
+   if(!$preview.WaitForExit(30000) -or $preview.ExitCode -ne 0 -or !(Test-Path "$work\preview.png")){throw 'Packaged Windows preview failed'}
+   Write-Host 'PASS packaged Windows preview'
+  }
+  Write-Host "PASS full payload ($($bundle.Count) files) at $extract"
  }
  & .\Verify.ps1 -Root $extract -ExpectedVersion $version
  if($LASTEXITCODE){throw 'Extracted verification failed'}

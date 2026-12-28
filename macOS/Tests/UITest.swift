@@ -118,6 +118,38 @@ struct UITest {
         precondition(loop.at(0) === first && loop.at(29) === first && loop.at(30) === last)
         precondition(loop.at(99) === last && loop.at(100) === first)
         precondition(FramePlayer.Clip(pictures: [first], ends: [100], loop: false).at(100) == nil)
+        if ProcessInfo.processInfo.environment["SILVERBELL_PACK"] != nil {
+            let folder = FramePlayer.location!
+            let data = try Data(contentsOf: folder.appendingPathComponent("manifest.json"))
+            let manifest = try JSONSerialization.jsonObject(with: data) as! Object
+            let clips = manifest["clips"] as! [String:Object]
+            let runtime = FramePlayer(root: folder)
+            precondition(runtime.animated && clips.count == 23)
+            var frameCount = 0
+            for name in clips.keys.sorted() {
+                autoreleasepool {
+                    let clip = clips[name]!
+                    let rows = clip["frames"] as! [Object]
+                    var ms = 0
+                    var ids = Set<ObjectIdentifier>()
+                    let first = runtime.readySample(name, trigger: 1, ms: 0, fallback: -1).0
+                    precondition(first != nil, "Runtime decode failed for \(name)")
+                    for row in rows {
+                        let picture = runtime.sample(name, trigger: 1, ms: ms, fallback: -1).0
+                        precondition(picture != nil && picture?.size == first?.size, "Unexpected fallback \(name) \(ms)")
+                        ids.insert(ObjectIdentifier(picture!))
+                        ms += row["ms"] as! Int
+                        frameCount += 1
+                    }
+                    let end = runtime.sample(name, trigger: 1, ms: ms, fallback: -1).0
+                    precondition(ids.count > 1 && ((clip["loop"] as! Bool) ? end === first : end == nil), "Bad boundary \(name)")
+                    precondition(runtime.sample(name, trigger: 2, ms: ms + 1, fallback: -1).0 === first)
+                }
+            }
+            precondition(frameCount == 1317)
+            runtime.cancel()
+            print("OK · all 23 bundled actions, 1317 frames, loop, stop and retrigger")
+        }
         let companion = Companion(home: root)
         companion.applicationDidFinishLaunching(Notification(name: NSApplication.didFinishLaunchingNotification))
         let window = companion.window
@@ -131,6 +163,11 @@ struct UITest {
         companion.tap(80, 40, held: false, count: 1)
         precondition(companion.bubble.isVisible && pet.pose == .happy)
         print("Bubble:", companion.bubble.frame)
+        let tapped = pet.trigger
+        companion.tap(80, 40, held: false, count: 3)
+        precondition(pet.trigger != tapped && pet.testAction == "tap_rapid")
+        companion.tap(80, 40, held: true, count: 1)
+        precondition(pet.testAction == "tap_hold")
         companion.toggleFold()
         precondition(pet.folded && window.frame.width == 36 && !companion.bubble.isVisible)
         companion.toggleFold()
@@ -166,6 +203,7 @@ struct UITest {
             NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
             for (index, state) in (states + states).enumerated() {
                 pet.phase = state.0; pet.pose = state.1; pet.label = state.2; pet.percent = "23.6%"
+                pet.preparePreview()
                 NSGraphicsContext.saveGraphicsState()
                 let transform = NSAffineTransform()
                 transform.translateX(by: CGFloat(index % 4 * w), yBy: CGFloat((3 - index / 4) * h))

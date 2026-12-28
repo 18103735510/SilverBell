@@ -148,6 +148,10 @@ final class FramePlayer {
         poster = nil
         started = false
     }
+    func pending(_ action: String) -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        return action == key && entries[action] != nil && !failed.contains(action) && active == nil
+    }
     func hasOnce(_ action: String) -> Bool {
         lock.lock(); defer { lock.unlock() }
         return entries[action]?.loop == false && !failed.contains(action)

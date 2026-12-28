@@ -8,7 +8,9 @@ final class PetView: NSView {
     var label = "待机"
     var percent = "—"
     var phase = Phase.idle
-    var folded = false { didSet { if folded { player.cancel() } } }
+    private var previousFrame: NSImage?
+    var folded = false { didSet { if folded { previousFrame = nil; player.cancel() } } }
+    var night = false
     var hasDone: Bool { player.hasOnce("done") }
     var playingReaction: Bool {
         guard !folded, let reaction else { return false }
@@ -48,11 +50,21 @@ final class PetView: NSView {
         case .sad: return phase == .stopped ? "stopped" : "low"
         case .cheering: return "done"
         case .happy: return "happy"
-        case .sleepy: return "sleep"
+        case .sleepy: return night ? "night" : "sleep"
         case .medal: return "medal"
         case .waiting: return phase == .thinking ? "thinking" : "idle"
         }
     }
+    #if SILVER_TEST
+    func preparePreview() {
+        transition = nil
+        reaction = nil
+        let now = Int(ProcessInfo.processInfo.systemUptime * 1000)
+        _ = player.sample(action, trigger: trigger, ms: now, fallback: pose.rawValue)
+        player.waitForLoader()
+    }
+    var testAction: String { action }
+    #endif
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         refreshTimer?.invalidate()
@@ -97,8 +109,11 @@ final class PetView: NSView {
             return
         }
         // The existing sheets have four complete 627 px frames, indexed from top left.
-        let (picture, k) = player.sample(action, trigger: trigger,
+        let (loaded, k) = player.sample(action, trigger: trigger,
             ms: Int(ProcessInfo.processInfo.systemUptime * 1000), fallback: pose.rawValue)
+        // Avoid flashing the legacy static sheet between two animated poses.
+        if loaded != nil || !player.pending(action) { previousFrame = loaded }
+        let picture = previousFrame
         let source = NSRect(x: (k % 2) * 627, y: (1 - k % 4 / 2) * 627, width: 627, height: 627)
         NSGraphicsContext.current?.imageInterpolation = .high
         if let picture {

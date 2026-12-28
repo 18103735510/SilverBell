@@ -29,6 +29,7 @@ final class Companion: NSObject, NSApplicationDelegate {
     private var line = ""
     private var lines = [String: [String]]()
     private var lastTap = Date.distantPast
+    private var lastAwake = Date()
     private var inDialog = false
     private let launched = Date()
     private var sawCodex = false
@@ -98,6 +99,7 @@ final class Companion: NSObject, NSApplicationDelegate {
         let changed = state.id != next.id || state.changed != next.changed || state.phase.ended != next.phase.ended
         let finished = next.phase.ended && changed && state.id == next.id && next.changed >= launched
         state = next
+        if changed || next.phase.active { lastAwake = Date() }
         if changed {
             pet.transitionTo(nil)
             pet.trigger &+= 1
@@ -150,7 +152,8 @@ final class Companion: NSObject, NSApplicationDelegate {
         case .stopped: pose = .sad
         case .idle:
             let hour = Calendar.current.component(.hour, from: Date())
-            pose = state.low ? .sad : (hour >= 23 || hour < 6 ? .sleepy : .waiting)
+            pet.night = hour >= 23 || hour < 6
+            pose = state.low ? .sad : (pet.night || Date().timeIntervalSince(lastAwake) >= 360 ? .sleepy : .waiting)
         }
         let label = state.id.isEmpty ? "未知" : phase.rawValue
         if line.isEmpty { pet.reaction = nil }
@@ -189,6 +192,7 @@ final class Companion: NSObject, NSApplicationDelegate {
     }
 
     func land() {
+        lastAwake = Date()
         host = codexFrame()
         let f = window.frame
         var attach = false
@@ -267,6 +271,7 @@ final class Companion: NSObject, NSApplicationDelegate {
         acknowledged = true
         if Date().timeIntervalSince(lastTap) > 0.6 { record("taps", increment: 1) }
         lastTap = Date()
+        lastAwake = lastTap
         func react(_ key: String, _ action: String? = nil) {
             pet.transitionTo(nil)
             pet.trigger &+= 1

@@ -11,7 +11,7 @@ out="$(mktemp -d "$PWD/build/candidate.XXXXXX")"
 root="$out/$name"
 mkdir -p "$root/.agents/plugins"
 cp .agents/plugins/marketplace.json "$root/.agents/plugins/"
-cp README.md ../NOTICE.md ../LICENSE "$root/"
+cp README.md TESTING.md ../NOTICE.md ../LICENSE "$root/"
 # Include only the expected plugin tree and the just-built application.
 source_plugin=plugins/silverbell-mac
 mkdir -p "$root/$source_plugin/.codex-plugin" "$root/$source_plugin/skills/silverbell-mac"
@@ -22,7 +22,11 @@ ditto -c -k --keepParent "$root" "$out/$name.zip"
 ditto -x -k "$out/$name.zip" "$out/check"
 plugin="$out/check/$name/plugins/silverbell-mac"
 app="$plugin/SilverBell.app"
-test ! -e "$app/Contents/Resources/animations"
+if [[ -n "${SILVERBELL_PACK:-}" ]]; then
+  python3 ../tools/runtime-pack.py "$app/Contents/Resources/animations"
+else
+  test ! -e "$app/Contents/Resources/animations"
+fi
 test -s "$plugin/.codex-plugin/plugin.json"
 test -s "$plugin/skills/silverbell-mac/SKILL.md"
 test -s "$out/check/$name/.agents/plugins/marketplace.json"
@@ -32,6 +36,13 @@ for file in pet.png extra.png SilverBell.icns lines.json NOTICE.md ARTWORK.md LI
 done
 lipo "$app/Contents/MacOS/SilverBell" -verify_arch "$arch"
 codesign --verify --strict --deep "$app"
+# Exercise the extracted executable without reading the developer's own chat history.
+empty="$(mktemp -d "$out/profile.XXXXXX")"
+result=0
+CODEX_HOME="$empty" "$app/Contents/MacOS/SilverBell" --status > "$out/status.txt" || result=$?
+test "$result" = 1
+grep -q "上下文" "$out/status.txt"
+echo "OK · extracted executable disconnected status"
 cd "$out"
 shasum -a 256 "$name.zip" | tee SHA256SUMS-macOS.txt
 echo "$out"

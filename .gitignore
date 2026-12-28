@@ -18,5 +18,7 @@
 /macOS/build/
 /macOS/plugins/silverbell-mac/SilverBell.app/
 /dist/
+/runtime/
+/plugins/silverbell/bin/
 /source/animations/
 **/.silver-stage-*/

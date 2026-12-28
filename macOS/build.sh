@@ -27,6 +27,9 @@ import struct
 icon = Path('../plugins/silverbell/assets/silverbell.png').read_bytes()
 (res/'SilverBell.icns').write_bytes(struct.pack('>4sI4sI', b'icns', len(icon)+16, b'ic10', len(icon)+8) + icon)
 PY
+if [[ -n "${SILVERBELL_PACK:-}" ]]; then
+  python3 ../tools/runtime-pack.py "$SILVERBELL_PACK" "$res/animations"
+fi
 swiftc -O -target "$(uname -m)-apple-macosx13.0" -module-cache-path "$PWD/build/cache" Sources/*.swift -o "$app/Contents/MacOS/SilverBell"
 codesign --force --sign - "$app"
 codesign --verify --strict "$app"
