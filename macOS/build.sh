@@ -30,7 +30,18 @@ PY
 if [[ -n "${SILVERBELL_PACK:-}" ]]; then
   python3 ../tools/runtime-pack.py "$SILVERBELL_PACK" "$res/animations"
 fi
-swiftc -O -target "$(uname -m)-apple-macosx13.0" -module-cache-path "$PWD/build/cache" Sources/*.swift -o "$app/Contents/MacOS/SilverBell"
+binary="$app/Contents/MacOS/SilverBell"
+compile_slice() {
+  swiftc -O -target "$1-apple-macosx13.0" -module-cache-path "$PWD/build/cache" Sources/*.swift -o "$2"
+}
+if [[ "${SILVERBELL_UNIVERSAL:-0}" == 1 ]]; then
+  for arch in arm64 x86_64; do
+    compile_slice "$arch" "$stage/SilverBell-$arch"
+  done
+  lipo -create "$stage/SilverBell-arm64" "$stage/SilverBell-x86_64" -output "$binary"
+else
+  compile_slice "$(uname -m)" "$binary"
+fi
 codesign --force --sign - "$app"
 codesign --verify --strict "$app"
 dest="$PWD/plugins/silverbell-mac/SilverBell.app"

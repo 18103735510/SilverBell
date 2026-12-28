@@ -13,9 +13,9 @@
 | 平台 | 安装包 | 第一次打开 |
 | --- | --- | --- |
 | Windows 10 / 11 x64 | [下载安装向导](https://github.com/JJDBT/SilverBell/releases/download/v2.0.1/SilverBell-2.0.1-windows-x64.exe) | 打开 Codex，再运行向导，确认安装并启用。以后随 Codex 窗口出现。[更新和卸载](INSTALL.md) |
-| Apple Silicon · macOS 13 及以上 | [下载 Mac ZIP](https://github.com/JJDBT/SilverBell/releases/download/v2.0.1/SilverBell-2.0.1-macOS-arm64.zip) | 解压，进入 `plugins/silverbell-mac`，将 **SilverBell.app** 拖到「应用程序」。打开 Codex 后手动启动银铃。[Mac 指南](macOS/README.md) |
+| Apple Silicon · macOS 13 及以上 | [下载 Mac ZIP](https://github.com/JJDBT/SilverBell/releases/download/v2.0.1/SilverBell-2.0.1-macOS-universal.zip) | 解压，进入 `plugins/silverbell-mac`，将 **SilverBell.app** 拖到「应用程序」。打开 Codex 后手动启动银铃。[Mac 指南](macOS/README.md) |
 
-两端都需要 Codex 桌面版。每个安装包都含 23 个动作，无需另装美术包。Windows 安装器未签名。Mac 应用使用本地临时签名，未经 Apple 公证，系统可能阻止打开。请核对 [SHA-256 清单](https://github.com/JJDBT/SilverBell/releases/download/v2.0.1/SHA256SUMS.txt)，保留系统防护。Intel Mac 暂无预编译包。
+两端都需要 Codex 桌面版。每个安装包都含 23 个动作，无需另装美术包。Windows 安装器未签名。Mac 应用使用本地临时签名，未经 Apple 公证，系统可能阻止打开。请核对 [SHA-256 清单](https://github.com/JJDBT/SilverBell/releases/download/v2.0.1/SHA256SUMS.txt)，保留系统防护。Mac 为通用二进制，使用目标为 Apple Silicon。未验证 Intel Mac 的 Codex 联动。
 
 ## 试试这几个动作
 

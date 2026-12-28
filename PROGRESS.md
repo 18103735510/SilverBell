@@ -11,7 +11,7 @@
 | Windows 安装 | [Windows 原生构建](https://github.com/JJDBT/SilverBell/actions/runs/52307613934/job/161769869986) 验证 23 个动作、解包后预览和 1,009 个文件。本地复测同样的文件清单。独立 CODEX_HOME 使用真实 Codex CLI 注册 2.0.0，再升级至 2.0.1。缓存 1,008 个文件与包内一致。包内 DragonDock.exe --preview 通过。另在临时账户目录调用完整向导的 Install 方法，两次独立构建首次安装分别约 12 秒与 19 秒，复查均约 0.8 秒。向导取消检查没有写入。未修改真实账户或注册实际登录项。 |
 | macOS | [macOS 15 Apple Silicon 原生回归](https://github.com/JJDBT/SilverBell/actions/runs/52304762102) 验证 Swift 编译、SQLite 会话、分块日志、AppKit 浮窗、触摸、收起与两档比例的渲染，以及临时签名和 ZIP 解包。这次基线使用合成动画。 |
 | 运行素材 | 13 张原画摘要、2 张回退图集、两端支持的 24 个动作名。23 个必需动作有 1,002 个不同路径的透明 PNG，medal 是可选静态姿势。维护者已确认本项目的非商业分发范围，见 [署名](NOTICE.md)。 |
-| 完整包 | [按提交查看 Windows 和 macOS 26 原生构建](https://github.com/JJDBT/SilverBell/actions/workflows/macos.yml)。Windows 复验安装器内嵌文件及播放器，Mac 重读应用内 23 个动作，核对首末帧、时长、循环和重触发，并检查解压后启动入口。发行附件复用同一提交通过的两个构建。 |
+| 完整包 | [按提交查看 Windows 和 macOS 15 原生构建](https://github.com/JJDBT/SilverBell/actions/workflows/macos.yml)。Windows 复验安装器内嵌文件及播放器，Mac 重读应用内 23 个动作，核对首末帧、时长、循环和重触发，并检查解压后启动入口。发行附件复用同一提交通过的两个构建。Mac 通用包在 macOS 15 x86_64 上跑完整素材与解压启动测试，并检查两个架构的签名。此前 Apple Silicon 使用相同 Swift 源码通过了合成动画回归。 |
 
 ## 已修复
 
@@ -22,6 +22,6 @@
 
 ## 实机边界
 
-未在个人账号做真实登录、系统重启、长时间高负载或跨机型测试。未在实体 Mac 上登录 Codex 做窗口联动，也未覆盖 macOS 13 实机、Intel Mac、混合 DPI 热插拔和所有独占全屏程序。Windows 未数字签名，Mac 仅本地临时签名，未经公证。实机复核可按 [Mac 测试清单](macOS/TESTING.md) 操作。
+未在个人账号做真实登录、系统重启、长时间高负载或跨机型测试。未在实体 Mac 上登录 Codex 做窗口联动，也未覆盖 macOS 13 实机、Intel Mac 与 Codex 的联动、混合 DPI 热插拔和所有独占全屏程序。Windows 未数字签名，Mac 仅本地临时签名，未经公证。实机复核可按 [Mac 测试清单](macOS/TESTING.md) 操作。
 
 构建入口和回退见 [RELEASE.md](RELEASE.md)。

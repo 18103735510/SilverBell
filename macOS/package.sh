@@ -5,6 +5,11 @@ bash test.sh
 bash build.sh
 bash ui-test.sh
 arch=$(uname -m)
+arches=("$arch")
+if [[ "${SILVERBELL_UNIVERSAL:-0}" == 1 ]]; then
+  arch=universal
+  arches=(arm64 x86_64)
+fi
 version=$(plutil -extract CFBundleShortVersionString raw Info.plist)
 name="SilverBell-$version-macOS-$arch"
 out="$(mktemp -d "$PWD/build/candidate.XXXXXX")"
@@ -34,8 +39,10 @@ test "$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist
 for file in pet.png extra.png SilverBell.icns lines.json NOTICE.md ARTWORK.md LICENSE; do
   test -s "$app/Contents/Resources/$file"
 done
-lipo "$app/Contents/MacOS/SilverBell" -verify_arch "$arch"
-codesign --verify --strict --deep "$app"
+lipo -info "$app/Contents/MacOS/SilverBell"
+lipo "$app/Contents/MacOS/SilverBell" -verify_arch "${arches[@]}"
+codesign --verify --strict --deep --all-architectures "$app"
+echo "OK · extracted app, verified signature and ${arches[*]} on $(uname -m)"
 # Exercise the extracted executable without reading the developer's own chat history.
 empty="$(mktemp -d "$out/profile.XXXXXX")"
 result=0

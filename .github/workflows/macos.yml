@@ -7,7 +7,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: silver-checks-macos26-${{ github.ref }}
+  group: silver-universal-${{ github.ref }}
   cancel-in-progress: true
 env:
   ART_REV: fb70edc1747ab05095ccd1016dabe78760731e5d
@@ -40,7 +40,7 @@ jobs:
           compression-level: 0
           retention-days: 5
   macos:
-    runs-on: macos-26
+    runs-on: macos-15-intel
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -54,9 +54,9 @@ jobs:
           persist-credentials: false
       - name: Swift, AppKit, 23 production clips and extracted app
         run: |
-          test "$(uname -m)" = arm64
+          test "$(uname -m)" = x86_64
           python3 tools/check-release.py
-          SILVERBELL_PACK="$PWD/runtime/animations" bash macOS/package.sh
+          SILVERBELL_UNIVERSAL=1 SILVERBELL_PACK="$PWD/runtime/animations" bash macOS/package.sh
           mkdir -p dist/mac
           cp macOS/build/candidate.*/SilverBell-*.zip macOS/build/candidate.*/SHA256SUMS-macOS.txt dist/mac/
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

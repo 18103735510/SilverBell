@@ -36,7 +36,7 @@ jobs:
           set -euo pipefail
           cd packages
           win="SilverBell-2.0.1-windows-x64.exe"
-          mac="SilverBell-2.0.1-macOS-arm64.zip"
+          mac="SilverBell-2.0.1-macOS-universal.zip"
           test "$(stat -c %s "$win")" -gt 300000000
           test "$(stat -c %s "$mac")" -gt 250000000
           unzip -tq "$mac"

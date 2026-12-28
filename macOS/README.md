@@ -4,8 +4,8 @@
 
 ## 安装到 Apple Silicon Mac
 
-1. 在「关于本机」确认芯片为 Apple M 系列。部署目标为 macOS 13 及以上。Intel Mac 不适用。
-2. 下载 [SilverBell-2.0.1-macOS-arm64.zip](https://github.com/JJDBT/SilverBell/releases/download/v2.0.1/SilverBell-2.0.1-macOS-arm64.zip) 和同一发行页的 [SHA256SUMS.txt](https://github.com/JJDBT/SilverBell/releases/download/v2.0.1/SHA256SUMS.txt)。终端进入下载目录，执行 `shasum -a 256 SilverBell-2.0.1-macOS-arm64.zip` 并与清单比对。
+1. 在「关于本机」确认芯片为 Apple M 系列。部署目标为 macOS 13 及以上。应用同时包含 arm64 和 x86_64。未验证 Intel Mac 的 Codex 联动。
+2. 下载 [SilverBell-2.0.1-macOS-universal.zip](https://github.com/JJDBT/SilverBell/releases/download/v2.0.1/SilverBell-2.0.1-macOS-universal.zip) 和同一发行页的 [SHA256SUMS.txt](https://github.com/JJDBT/SilverBell/releases/download/v2.0.1/SHA256SUMS.txt)。终端进入下载目录，执行 `shasum -a 256 SilverBell-2.0.1-macOS-universal.zip` 并与清单比对。
 3. 解压后进入 **plugins → silverbell-mac**，把 **SilverBell.app** 拖到「应用程序」。打开 Codex 桌面版和一条本地对话，手动启动银铃。应用内含 23 个动作。选择使用本地插件时，请保留完整的解压目录作为插件源。
 4. 应用使用临时签名，未经 Apple 公证。系统可能阻止启动。请保留系统防护，必要时从源码构建。请勿直接修改签名应用内的资源。
 

@@ -30,10 +30,10 @@ Test.ps1 在临时目录编译，使用合成会话、模拟 CLI 与内存登录
 
 ```sh
 python3 tools/check-release.py
-SILVERBELL_PACK="$PWD/runtime/animations" bash macOS/package.sh
+SILVERBELL_UNIVERSAL=1 SILVERBELL_PACK="$PWD/runtime/animations" bash macOS/package.sh
 ```
 
-从仓库根目录执行。脚本运行合成会话测试、Swift 编译、临时签名和 AppKit 浮窗测试。在 macOS/build/candidate.* 中输出插件 ZIP 和校验值，解压再查架构、版本、签名、动画内容和断开连接的命令行入口。测试截图与个人配置不进入发行包。
+从仓库根目录执行。通用包分别编译 arm64 和 x86_64，使用 lipo 合并后签名。省略 SILVERBELL_UNIVERSAL 时只编译本机架构。脚本运行合成会话测试、Swift 编译、临时签名和 AppKit 浮窗测试。在 macOS/build/candidate.* 中输出插件 ZIP 和校验值，解压再查架构、版本、签名、动画内容和断开连接的命令行入口。测试截图与个人配置不进入发行包。
 
 ## 发布检查
 
