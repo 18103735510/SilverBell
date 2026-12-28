@@ -86,17 +86,17 @@ struct UITest {
             }
         }
         // 24 x 12 MiB logical canvases. The first and last clips must both remain accessible.
-        let large = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 512, pixelsHigh: 512, bitsPerSample: 8,
-            samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 2048, bitsPerPixel: 32)!
-        memset(large.bitmapData!, 0, 512 * 2048)
-        large.setColor(.red, atX: 1, y: 1)
-        try large.representation(using: .png, properties: [:])!.write(to: root.appendingPathComponent("large.png"))
+        // Require RGBA8 even on hosts that palette-optimize NSBitmapImageRep exports.
+        let large = try Data(contentsOf: out.appendingPathComponent("rgba-512.png"))
+        precondition(large[24] == 8 && large[25] == 6)
+        try large.write(to: root.appendingPathComponent("large.png"))
         let rows: [Object] = Array(repeating: ["file":"large.png", "ms":42], count: 12)
         let many = allClips.mapValues { _ in ["fallback":"idle", "loop":false, "frames":rows] as Object }
         try JSONSerialization.data(withJSONObject: ["version":1,"clips":many] as Object).write(to: manifest)
         let bounded = FramePlayer(root: root)
         for name in many.keys {
-            precondition(bounded.readySample(name, trigger: 1, ms: 9000, fallback: -1).0 != nil)
+            let sample = bounded.readySample(name, trigger: 1, ms: 9000, fallback: -1)
+            precondition(sample.0?.size == NSSize(width: 512, height: 512), "512px load failed: \(name), cell \(sample.1)")
             precondition(bounded.readySample(name, trigger: 1, ms: 9504, fallback: -1).0 == nil)
         }
         bounded.cancel()
@@ -145,6 +145,8 @@ struct UITest {
         companion.toggleFold()
         companion.update(Snapshot(id: "A", phase: .done, changed: started.addingTimeInterval(2)))
         precondition(pet.folded && pet.phase == .done && !companion.bubble.isVisible)
+        companion.finishAnimation()
+        precondition(pet.phase == .done && pet.pose == .waiting && pet.label == "已完成")
         companion.update(Snapshot(id: "B", phase: .thinking, changed: started))
         precondition(pet.phase == .thinking)
         companion.update(Snapshot(id: "A", phase: .done, changed: started.addingTimeInterval(2)))

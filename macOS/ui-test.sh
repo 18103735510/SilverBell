@@ -2,6 +2,17 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 mkdir -p build/cache
+# A deterministic 512px RGBA fixture with both transparent and visible pixels.
+python3 - <<'PY'
+import struct, zlib
+from pathlib import Path
+def part(tag, data):
+    return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data))
+header = struct.pack(">IIBBBBB", 512, 512, 8, 6, 0, 0, 0)
+row = bytes(1) + bytes(1024) + bytes([215, 40, 58, 255]) * 256
+Path("build/rgba-512.png").write_bytes(bytes.fromhex("89504e470d0a1a0a") +
+    part(b"IHDR", header) + part(b"IDAT", zlib.compress(row * 512)) + part(b"IEND", b""))
+PY
 testapp="$(mktemp -d "$PWD/build/ui.XXXXXX")/SilverBellCheck.app"
 # Keep test preferences independent across runs.
 testid="local.silverbell.check.$(uuidgen)"

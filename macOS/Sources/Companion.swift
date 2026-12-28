@@ -25,6 +25,7 @@ final class Companion: NSObject, NSApplicationDelegate {
     private var host: CGRect?
     private var replyUntil = Date.distantPast
     private var acknowledged = false
+    private var playedFinish = false
     private var line = ""
     private var lines = [String: [String]]()
     private var lastTap = Date.distantPast
@@ -101,6 +102,7 @@ final class Companion: NSObject, NSApplicationDelegate {
             pet.transitionTo(nil)
             pet.trigger &+= 1
             acknowledged = next.phase.ended && !finished
+            playedFinish = false
             hideBubble()
         }
         if finished {
@@ -132,8 +134,8 @@ final class Companion: NSObject, NSApplicationDelegate {
     }
 
     func finishAnimation() {
-        guard state.phase == .done && !acknowledged else { return }
-        acknowledged = true
+        guard state.phase == .done && !acknowledged && !playedFinish else { return }
+        playedFinish = true
         hideBubble()
         refresh()
     }
@@ -144,7 +146,7 @@ final class Companion: NSObject, NSApplicationDelegate {
         switch phase {
         case .tool: pose = .computer
         case .thinking: pose = Date().timeIntervalSince(state.lastTool) < 1.2 ? .computer : .waiting
-        case .done: pose = line.isEmpty || pet.hasDone ? .cheering : .medal
+        case .done: pose = playedFinish ? .waiting : (line.isEmpty || pet.hasDone ? .cheering : .medal)
         case .stopped: pose = .sad
         case .idle:
             let hour = Calendar.current.component(.hour, from: Date())
