@@ -20,6 +20,9 @@ partial class Dragon:Form {
  long pos,used,cap,logGeneration;
  DateTime start,last,activity,finish;
  bool executing;
+ readonly System.Collections.Generic.HashSet<string> calls=new System.Collections.Generic.HashSet<string>();
+ string turnId;
+ void ClearTools(){calls.Clear();executing=waitingTool=false;}
  double speed;
  bool active,drag;
  static object Field(Map m,string key){
@@ -29,7 +32,7 @@ partial class Dragon:Form {
   object v=Field(m,key);return v is long||v is int?Convert.ToInt64(v):-1;
  }
  readonly System.Web.Script.Serialization.JavaScriptSerializer logJson=new System.Web.Script.Serialization.JavaScriptSerializer{RecursionLimit=64};
- void Parse(string s){
+ void Parse(string s,bool replay=false){
   Map row;
   try{row=logJson.DeserializeObject(s) as Map;}
   catch(ArgumentException){return;}catch(InvalidOperationException){return;}
@@ -38,12 +41,19 @@ partial class Dragon:Form {
   if(p==null||!DateTime.TryParse(Field(row,"timestamp") as string,CultureInfo.InvariantCulture,
     DateTimeStyles.AssumeUniversal|DateTimeStyles.AdjustToUniversal,out t)||t<latestRow)return;
   string kind=Field(row,"type") as string,type=Field(p,"type") as string;
+  string turn=Field(p,"turn_id") as string;
+  if(!(kind=="event_msg"&&(type=="task_started"||type=="turn_started"))&&
+     !string.IsNullOrEmpty(turnId)&&!string.IsNullOrEmpty(turn)&&turnId!=turn)return;
   if(kind=="event_msg"){
    switch(type){
     case "task_started":case "turn_started":
-     ClearSpeed();executing=false;activity=start=t;active=true;aborted=false;eventTime=t;note="";break;
+     if(!replay)InterruptEvents();
+     turnSerial++;turnId=turn;ClearTools();ClearSpeed();activity=start=t;active=true;aborted=false;eventTime=t;note="";
+     bonusEnd=celebrate=DateTime.MinValue;break;
     case "task_complete":case "turn_complete":case "turn_aborted":case "task_aborted":
-     finish=t;active=executing=waitingTool=false;aborted=type.EndsWith("aborted");if(aborted)ClearSpeed();eventTime=t;break;
+     bool stopped=type.EndsWith("aborted");
+     if(!active&&finish!=DateTime.MinValue&&aborted==stopped)return;
+     finish=t;active=false;ClearTools();aborted=stopped;if(aborted)ClearSpeed();eventTime=t;break;
     case "token_count":
      waitingTool=false;limits.Apply(p,t);
      if(pendingQuota)pendingAlert="";
@@ -56,9 +66,12 @@ partial class Dragon:Form {
    }
   }else if(kind=="response_item"){
    if(!active&&finish!=DateTime.MinValue)return;
+   string call=Field(p,"call_id") as string??"";
    switch(type){
-    case "custom_tool_call":case "function_call":case "local_shell_call":executing=waitingTool=true;break;
-    case "custom_tool_call_output":case "function_call_output":case "local_shell_call_output":executing=waitingTool=false;break;
+    case "custom_tool_call":case "function_call":case "local_shell_call":
+     calls.Add(call);executing=waitingTool=true;break;
+    case "custom_tool_call_output":case "function_call_output":case "local_shell_call_output":
+     calls.Remove(call);executing=waitingTool=calls.Count!=0;break;
     case "reasoning":break;
     case "message":
      if(s.Length>=80000||(Field(p,"role") as string)!="assistant"||(Field(p,"phase") as string)!="commentary")return;
@@ -73,12 +86,28 @@ partial class Dragon:Form {
   }else return;
   latestRow=t;
  }
+ // Use the opened handle, so an atomic replacement at the same path cannot reuse the old cursor.
+ [StructLayout(LayoutKind.Sequential)]
+ struct FileInfoByHandle {
+  public uint attributes;
+  public System.Runtime.InteropServices.ComTypes.FILETIME creation,access,write;
+  public uint volume,sizeHigh,sizeLow,links,indexHigh,indexLow;
+ }
+ [DllImport("kernel32.dll",SetLastError=true)]
+ static extern bool GetFileInformationByHandle(Microsoft.Win32.SafeHandles.SafeFileHandle handle,out FileInfoByHandle info);
+ FileInfoByHandle logIdentity;
  void ReadLog(string path){
  using(var fs=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete)){
- if(path!=file || fs.Length<pos){logGeneration++;ResetMetrics();executing=false;file=path;}
+ FileInfoByHandle current;
+ if(!GetFileInformationByHandle(fs.SafeFileHandle,out current))throw new IOException("Cannot identify session file");
+ long generation=logGeneration;
+ if(path!=file || fs.Length<pos || current.volume!=logIdentity.volume ||
+    current.indexHigh!=logIdentity.indexHigh || current.indexLow!=logIdentity.indexLow){
+  logGeneration++;ResetMetrics();logIdentity=current;file=path;
+ }
  if(fs.Length==pos)return;
  bool skipped=fs.Length-pos>2097152;
- if(skipped){logGeneration++;ResetMetrics();file=path;pos=fs.Length-2097152;executing=false;}
+ if(skipped){logGeneration++;ResetMetrics();file=path;pos=fs.Length-2097152;}
  fs.Position=pos;
  // Advance only through complete UTF-8 records. A writer may split a character.
  long end=fs.Length;
@@ -98,7 +127,7 @@ partial class Dragon:Form {
  using(var sr=new BinaryReader(fs)){
  var block=sr.ReadBytes((int)(end-pos));if(block.Length!=end-pos)return;string[] parts=System.Text.Encoding.UTF8.GetString(block).Split('\n');pos=end;
  pending=parts.Last();
- for(int i=skipped?1:0;i<parts.Length-1;i++)Parse(parts[i]);
+ for(int i=skipped?1:0;i<parts.Length-1;i++)Parse(parts[i],generation!=logGeneration);
  }}
  }
  string ContextPct {get{return cap>0?(100d*used/cap).ToString("0.#")+"%":"—";}}

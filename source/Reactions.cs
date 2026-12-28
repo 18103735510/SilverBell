@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Linq;
 using System.Drawing;
@@ -43,7 +43,7 @@ partial class Dragon {
  void Reply(string line,int sound){Say(line);Sound(sound);}
  static readonly CelTiming settle=new CelTiming(new[]{7},new[]{20});
  void Act(int id){
-  reactionSerial++;
+  reactionSerial++;frames.Prefetch(ReactionName(id));
   reaction=new CelTiming(new[]{id},new[]{90});reactAt=clock.ElapsedMilliseconds;
  }
  void Tap(){
@@ -58,7 +58,7 @@ partial class Dragon {
   if(pressedFace==12){hit=Hit.Wake;taps=0;}
   else if(hold){hit=Hit.Pat;taps=0;}
   else if(taps>=3){hit=Hit.Rapid;taps=0;}
-  awake=now;entry=landed=-10000;bonusEnd=DateTime.MinValue;
+  awake=now;InterruptEvents();
   Learn(hit);Remember(0);Grow("touch",(int)hit);
   string line;int sound=0;
   switch(hit){
@@ -86,17 +86,17 @@ partial class Dragon {
   }else if(!customHead&&hit==Hit.Head&&book.Level()>=2&&rng.Next(3)==0)
    line=book.Level()>=4?Pick("下次也要把窗边的位置留给我哦。","你的手心，我闭着眼都能认出来。"):Pick("我都认得你摸头的节奏了。","这次换我给你打气啦。");
   invitation="";inviteUntil=0;
+  reactAt=now; // Include local bookkeeping in the gesture deadline.
   Reply(NameForYou+line,sound);
  }
  void Lift(){
-  if(parked){manualMovie=true;attached=false;}
+  if(parked){parked=false;attached=false;}
   taps=0;lifted=awake=clock.ElapsedMilliseconds;Cursor=Cursors.SizeAll;
-  began=entry=-10000;bonusEnd=DateTime.MinValue;
+  began=-10000;InterruptEvents();
   Sound(5);
  }
  void Land(){
   Cursor=Cursors.Default;reactAt=-10000;landed=awake=clock.ElapsedMilliseconds;
-  if(parked&&manualMovie){anchor=global::Dock.Snap(anchor,PetSize,Screen.FromPoint(Cursor.Position).WorkingArea,0);return;}
   Drop();
  }
  void Arrive(long now){entry=now-landed<settle.Duration?landed+settle.Duration:now;snapping=false;}

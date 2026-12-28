@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
@@ -48,13 +48,13 @@ partial class Dragon {
    int state=State(ms);var background=g.Save();
    g.DrawImageUnscaled(surface,0,0);g.ScaleTransform(scale,scale);g.SmoothingMode=SmoothingMode.AntiAlias;
    double t=ms*.001;
-   for(int i=0;i<4;i++){
+   if(frames.Count==0)for(int i=0;i<4;i++){
     double v=(.5+.5*Math.Sin(t*(1.8+.25*i)+2*i));
     float x=(i%2==0?14:165)+(float)Math.Cos(t*1.7+i)*4;
     float y=26+31*i+(float)Math.Sin(t*1.8+3*i)*6;
     Twinkle(g,x,y,(float)(2+5*v),(int)(38+190*v));
    }
-   if(age>=0&&age<1450&&(state==14||state==8||state==9)){
+   if(frames.Count==0&&age>=0&&age<1450&&(state==14||state==8||state==9)){
     for(int i=0;i<7;i++){
      double u=(age-i*72)/1000d;if(u<0||u>=1)continue;
      int sign=(i%2==0?1:-1);
@@ -70,7 +70,10 @@ partial class Dragon {
  }
  void Display(){
   long now=clock.ElapsedMilliseconds,age=now-began;
-  using(var b=Effects(now,age))Blit(Handle,b,anchor,(int)(255*Ease((now-swapAt)/250d)));
+  using(var b=Effects(now,age)){
+   if(!waitingForPose)Blit(Handle,b,anchor,(int)(255*Ease((now-swapAt)/250d)));
+   else if(Location!=anchor)Location=anchor;
+  }
   SpeechTick();
  }
  bool querying;
@@ -100,11 +103,11 @@ partial class Dragon {
   PollDue(now,()=>{if(Application.MessageLoop)PollSelected();else Poll();});
   if(collapsed){bell.Indicate(unread,aborted);TrackButton(now);return;}
   bool visibleNow=Home(now);
-  if(!visibleNow||(!menu.Visible&&!details.DropDown.Visible&&only&&away)){balloon.Hide();Hide();pulse.Interval=250;return;}
+  if(!visibleNow||(!menu.Visible&&!details.DropDown.Visible&&only&&away)){frames.Cancel();if(Visible)InterruptEvents();balloon.Hide();Hide();pulse.Interval=250;return;}
   if(!Visible){if(attached&&follow)Arrive(now);Show();}
   KeepAbove(now);FlushNotice();MoveDock(now);
   var age=now-began;
-  int interval=Face==1||Face==8||Face==9?15:snapping||drag||age<1450||(age>=life-300&&age<=life+100)?16:22;
+  int interval=frames.Count>0||Face==1||Face==8||Face==9?15:snapping||drag||age<1450||(age>=life-300&&age<=life+100)?16:22;
   if(pulse.Interval!=interval)pulse.Interval=interval;
   Display();
  }

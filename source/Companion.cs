@@ -40,6 +40,11 @@ partial class Dragon {
    if(!aborted)Grow("turn",0);
   }
   if(ended&&!aborted){if(notifications.Checked&&(!only||!away))Sound(4);if(!Special)Reward();}else if(ended)Treat(2,"",4);
+  if(ended&&!aborted&&frames.Duration("done",0)>0){
+   doneAt=clock.ElapsedMilliseconds;
+   reactAt=entry=landed=-10000;
+   greetingAt=-10000;
+  }
   if(limits.Low&&!wasLow)lowUntil=clock.ElapsedMilliseconds+7000;
   if(limits.Low&&!wasLow)Notify("额度快用完啦。"+(limits.shortTerm.Valid&&limits.shortTerm.pct<=15?"5 小时还剩 "+five:"本周还剩 "+week)+"。",false,true);
   else if(cap>0&&oldUsed>0&&oldUsed<cap*.85&&used>=cap*.85)Notify("上下文已用 "+ContextPct+"，要不要整理一下进度？");

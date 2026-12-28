@@ -16,53 +16,152 @@ final class FramePlayer {
     }
     private struct Entry: Decodable {
         struct Row: Decodable { let file: String; let ms: Int }
+        let startMs: Int?
+        let playMs: Int?
         let frames: [Row]
         let loop: Bool
     }
-    private var clips = [String: Clip]()
+    // UI owns the event clock. A single serial worker owns in-flight pixels.
+    private let root: URL?
+    private var entries = [String: Entry]()
+    private let worker = DispatchQueue(label: "SilverBell.frames", qos: .userInitiated)
+    private let lock = NSLock()
+    private var failed = Set<String>()
+    private var active: Clip?
+    private var poster: NSImage?
+    private var windows = [String:Int]()
+    private static func limit(_ action: String) -> Int? {
+        switch action {
+        case "done": return 2000
+        case "entry", "tap_rapid", "tap_wake": return 1200
+        case "land": return 667
+        default: return action.hasPrefix("tap_") ? 1000 : nil
+        }
+    }
+    private var generation = 0
+    private var started = false
     private var poses = [String: Int]()
     private var key = ""
     private var start = 0
     private var serial = -1
     private static let actions = Set("idle work low stopped done happy night medal thinking entry sleep drag land tap_head tap_horn tap_curl tap_hold tap_ear tap_left_cheek tap_right_cheek tap_hand tap_rapid tap_wake tap_laptop".split(separator: " ").map(String.init))
     private static let cells = ["idle":0,"work":1,"low":2,"done":3,"happy":4,"sleep":5,"medal":7]
-    var animated: Bool { !clips.isEmpty }
+    var animated: Bool { !entries.isEmpty }
+    static var location: URL? {
+        #if !SILVER_TEST
+        let env = ProcessInfo.processInfo.environment
+        if let path = env["SILVERBELL_ANIMATIONS"], !path.isEmpty {
+            return path.hasPrefix("/") ? URL(fileURLWithPath: path) : nil
+        }
+        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+        if let folder = base?.appendingPathComponent("SilverBell/animations/v1"),
+           FileManager.default.fileExists(atPath: folder.appendingPathComponent("manifest.json").path) { return folder }
+        #endif
+        return Bundle.main.resourceURL?.appendingPathComponent("animations")
+    }
 
     private static func bytes(_ url: URL, maxSize: Int) -> Data? {
         guard let attrs = try? url.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey]),
+              let file = try? FileManager.default.attributesOfItem(atPath: url.path),
+              (file[.referenceCount] as? NSNumber)?.intValue == 1,
               attrs.isRegularFile == true, let size = attrs.fileSize, size <= maxSize,
               url.resolvingSymlinksInPath().path == url.standardizedFileURL.path else { return nil }
         return try? Data(contentsOf: url)
     }
     init(root: URL?) {
+        self.root = root
         guard let root, let data = Self.bytes(root.appendingPathComponent("manifest.json"), maxSize: 262144),
               let doc = try? JSONSerialization.jsonObject(with: data) as? Object,
               let version = doc["version"] as? NSNumber, CFGetTypeID(version) != CFBooleanGetTypeID(), version == 1,
-              let entries = doc["clips"] as? Object, entries.count <= 64 else { return }
-        var budget = 192 * 1024 * 1024
-        for (action, value) in entries where Self.actions.contains(action) {
+              let clips = doc["clips"] as? Object, clips.count <= 64 else { return }
+        for (action, value) in clips where Self.actions.contains(action) {
             guard let fields = value as? Object, let name = fields["fallback"] as? String, let cell = Self.cells[name] else { continue }
             poses[action] = cell
             guard let json = try? JSONSerialization.data(withJSONObject: fields),
                   let entry = try? JSONDecoder().decode(Entry.self, from: json),
                   (1...600).contains(entry.frames.count) else { continue }
-            var images = [NSImage](), ends = [Int]()
-            var cost = 0
-            for row in entry.frames {
-                guard (1...60000).contains(row.ms), row.file.utf8.count <= 128,
-                      row.file.range(of: #"\A(?:[a-zA-Z0-9_-]+/)*[a-zA-Z0-9_-]+\.png\z"#, options: .regularExpression) != nil,
-                      let png = Self.bytes(root.appendingPathComponent(row.file), maxSize: 8388608),
-                      let image = Self.decode(png, remaining: budget - cost),
-                      images.first == nil || images.first?.size == image.size else { break }
-                cost += Int(image.size.width * image.size.height) * 4
-                images.append(image)
-                ends.append((ends.last ?? 0) + row.ms)
-            }
-            if images.count == entry.frames.count {
-                budget -= cost
-                clips[action] = Clip(pictures: images, ends: ends, loop: entry.loop)
+            if entry.frames.allSatisfy({ row in
+                (1...60000).contains(row.ms) && row.file.utf8.count <= 128 &&
+                row.file.range(of: #"\A(?:[a-zA-Z0-9_-]+/)*[a-zA-Z0-9_-]+\.png\z"#, options: .regularExpression) != nil
+            }) {
+                if !entry.loop, let limit = Self.limit(action) {
+                    let length = entry.frames.reduce(0) { $0 + $1.ms }
+                    let offset = entry.startMs ?? 0, span = entry.playMs ?? limit
+                    guard (0..<length).contains(offset), (1...limit).contains(span) else { continue }
+                    windows[action] = min(span, length - offset)
+                }
+                entries[action] = entry
             }
         }
+    }
+    private func current(_ ticket: Int) -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        return generation == ticket
+    }
+    private func load(_ entry: Entry, _ ticket: Int) -> Clip? {
+        guard let root else { return nil }
+        var images = [NSImage](), ends = [Int]()
+        var decoded = [String:NSImage]()
+        let maxFrame = (192 * 1024 * 1024) / entry.frames.count
+        for row in entry.frames {
+            guard current(ticket) else { return nil }
+            if decoded[row.file] == nil {
+                decoded[row.file] = autoreleasepool {
+                    Self.bytes(root.appendingPathComponent(row.file), maxSize: 8388608)
+                        .flatMap { Self.decode($0, remaining: maxFrame) }
+                }
+            }
+            guard let image = decoded[row.file], images.first == nil || images.first?.size == image.size else { return nil }
+            let offset = entry.loop ? 0 : (entry.startMs ?? 0)
+            let begin = ends.last ?? 0
+            if begin <= offset && offset < begin + row.ms {
+                lock.lock()
+                if generation == ticket { poster = image }
+                lock.unlock()
+            }
+            images.append(image)
+            ends.append((ends.last ?? 0) + row.ms)
+        }
+        return Clip(pictures: images, ends: ends, loop: entry.loop)
+    }
+    private func request(_ name: String, ticket: Int, previous: Clip?) {
+        // Drain the previous clip on the same queue before allocating its replacement.
+        if let old = previous { worker.async { withExtendedLifetime(old) {} } }
+        worker.async { [weak self] in
+            guard let self, self.current(ticket), let entry = self.entries[name] else { return }
+            let result = autoreleasepool { self.load(entry, ticket) }
+            self.lock.lock(); defer { self.lock.unlock() }
+            guard self.generation == ticket else { return }
+            self.poster = nil
+            self.active = result
+            if result == nil { self.failed.insert(name) }
+        }
+    }
+    #if SILVER_TEST
+    func waitForLoader() { worker.sync {} }
+    #endif
+    func cancel() {
+        lock.lock(); defer { lock.unlock() }
+        generation &+= 1
+        key = ""
+        active = nil
+        poster = nil
+        started = false
+    }
+    func hasOnce(_ action: String) -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        return entries[action]?.loop == false && !failed.contains(action)
+    }
+    func endedOnce(_ action: String, trigger: Int, ms: Int) -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        guard key == action, trigger == serial, started, entries[action]?.loop == false,
+              let end = windows[action] ?? active?.ends.last else { return false }
+        return ms - start >= end
+    }
+    func playingOnce(_ action: String, trigger: Int, ms: Int) -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        guard action == key, trigger == serial, entries[action]?.loop == false, !failed.contains(action) else { return false }
+        return !started || ms - start < (windows[action] ?? active?.ends.last ?? 0)
     }
     private static let crcTable: [UInt32] = (0..<256).map { index in
         var word = UInt32(index)
@@ -103,11 +202,25 @@ final class FramePlayer {
         return NSImage(cgImage: complete, size: NSSize(width: w, height: h))
     }
     func sample(_ action: String, trigger: Int, ms: Int, fallback: Int) -> (NSImage?, Int) {
-        if key != action || serial != trigger || ms < start {
+        lock.lock(); defer { lock.unlock() }
+        if key != action {
+            generation &+= 1
             key = action
-            serial = trigger
-            start = ms
+            started = false
+            let old = active
+            active = nil
+            poster = nil
+            if !failed.contains(action) { request(action, ticket: generation, previous: old) }
         }
-        return (clips[action]?.at(ms - start), poses[action] ?? fallback)
+        if serial != trigger || ms < start { started = false }
+        serial = trigger
+        if !started && (active != nil || windows[action] != nil) { start = ms; started = true }
+        let pose = poses[action] ?? fallback
+        if let span = windows[action] {
+            guard ms - start < span else { return (nil, pose) }
+            let offset = entries[action]?.startMs ?? 0
+            return (active?.at(ms - start + offset) ?? poster, pose)
+        }
+        return (active == nil ? poster : active?.at(ms - start), pose)
     }
 }

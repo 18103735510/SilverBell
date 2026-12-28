@@ -1,5 +1,7 @@
-name: SilverBell candidate checks
+name: SilverBell native checks
 on:
+  push:
+    branches: [release/v2.0.1]
   pull_request:
   workflow_dispatch:
 permissions:

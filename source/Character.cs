@@ -1,10 +1,10 @@
-﻿using System;
+using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 
 partial class Dragon {
     readonly FramePlayer frames;
-    long reactionSerial;
+    long reactionSerial,turnSerial;
 
     // The UI state machine owns lifetimes. The player only sees a name and a trigger.
     static string ReactionName(int id) {
@@ -24,12 +24,13 @@ partial class Dragon {
         }
     }
     string ActionName(int state,long now,out long trigger,out int pose) {
-        trigger=0;pose=0;
+        // A poll can span an entire turn with no intervening render.
+        trigger=turnSerial;pose=0;
         switch(state) {
             case 1:pose=1;return "work";
             case 2:pose=2;return Special&&aborted?"stopped":"low";
             case 3:pose=3;return "done";
-            case 4:pose=4;return "happy";
+            case 4:trigger=greetingAt;pose=4;return "happy";
             case 5:pose=5;return "night";
             case 7:pose=7;return "medal";
             case 10:return "thinking";
@@ -47,10 +48,23 @@ partial class Dragon {
         }
     }
     void Scene(Graphics g,long ms){ DrawCharacter(g,ms,State(ms)); }
+    bool waitingForPose;
+#if SILVER_TEST
+    internal Bitmap testPose;
+#endif
     void DrawCharacter(Graphics g,long ms,int state) {
         int pose;long trigger;
         string action=ActionName(state,ms,out trigger,out pose);
-        var frame=frames.Sample(action,ms,trigger);
+        long at=state==14?reactAt:state==15?landed:state==11?entry:state==3?doneAt:-1;
+#if SILVER_TEST
+        testPose=null;
+#endif
+        waitingForPose=!frames.Paint(action,ms,trigger,at,frame=>DrawPose(g,frame,action,pose));
+    }
+    void DrawPose(Graphics g,Bitmap frame,string action,int pose){
+#if SILVER_TEST
+        testPose=frame;
+#endif
         Rectangle source;
         if(frame!=null)source=new Rectangle(Point.Empty,frame.Size);
         else {

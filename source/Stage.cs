@@ -11,12 +11,21 @@ partial class Dragon {
   if(now-workSince>=(requested?420:950))workShown=requested;
   return workShown?1:10;
  }
+ long doneAt=-10000;
+ void InterruptEvents(){
+  reactAt=landed=entry=greetingAt=doneAt=-10000;
+  celebrate=bonusEnd=DateTime.MinValue;
+ }
  int State(long now){
   if(sample>=0)return sample;
   if(drag&&moved)return 13;
-  if(reaction!=null&&now-reactAt<reaction.Duration)return 14;
-  if(now-landed<settle.Duration)return 15;
-  if(follow&&attached&&now>=entry&&now-entry<1580)return 11;
+  if(reaction!=null&&frames.InEvent(ReactionName(reaction.At(0)),reactionSerial,now,reactAt,reaction.Duration))return 14;
+  if(frames.InEvent("land",landed,now,landed,settle.Duration))return 15;
+  if(follow&&attached&&frames.InEvent("entry",entry,now,entry,1580))return 11;
+  if(doneAt>=0&&frames.Duration("done",0)>0){
+   if(frames.InEvent("done",turnSerial,now,doneAt,5000))return 3;
+   doneAt=-10000;celebrate=bonusEnd=DateTime.MinValue;
+  }
   if(Special)return bonusFace;
   if(limits.Low&&(!Busy||now<lowUntil))return 2;
   if(Busy){
@@ -25,6 +34,7 @@ partial class Dragon {
   }
   workPending=workShown=false;
   if(DateTime.UtcNow<celebrate)return 3;
+  if(greetingAt>=0&&greetingAt<=began&&now-greetingAt<life&&frames.Duration("happy",0)>0)return 4;
   if(now-awake>360000)return 12;
 
   return Late?5:0;

@@ -80,6 +80,11 @@ partial class Dragon {
   if(choice==5&&habits.Length>=4)return new[]{"","你总爱摸我的头，呆毛都快认得你了。","今天也要牵一下手吗？","我的脸颊才不是解压按钮呢。","这回先说好，碰角角要轻一点。"}[InferredStyle()];
   return Late?Pick("夜深啦，我陪你慢慢收尾。","看了这么久屏幕，眨眨眼呀。"):Personality(true);
  }
+ long greetingAt=-10000;
+ void GreetPet(string line){
+  greetingAt=clock.ElapsedMilliseconds;
+  Say(line);
+ }
  bool TimedHello(DateTime current,long now){
   long slot=GreetingClock.Due(current,book.LastGreetingSlot,timedGreeting,!Busy&&!Special&&!limits.Low);
   if(slot==0)return false;
@@ -88,7 +93,7 @@ partial class Dragon {
     Pick("晚上好，今天最满意的是哪一件事呀？","九点啦，伸个懒腰再继续吧。");
   book.LastGreetingSlot=slot;book.Greeting=BondBook.Key(current);SaveBook();
   nextTalk=now+new[]{0,38,18,7}[frequency]*60000L;
-  awake=now;Say(NameForYou+line);Sound(11);return true;
+  awake=now;GreetPet(NameForYou+line);Sound(11);return true;
  }
  void Chatter(long now){
   long dt=Math.Min(1500,Math.Max(0,now-lastBeat));lastBeat=now;
@@ -119,7 +124,7 @@ partial class Dragon {
   if(milestone){line="我们是「"+Bond+"」啦！我在手账里留了封信。";milestone=false;invitation="";}
   book.Greeting=key;book.LastLine=pack!=null&&pack.Lines.Values.Any(a=>a.Contains(line))?"":line;SaveBook();
   awake=now;nextTalk=now+new[]{0,38,18,7}[frequency]*60000L+rng.Next(30000);
-  Say(NameForYou+line);if(!Late)Sound(11);
+  GreetPet(NameForYou+line);if(!Late)Sound(11);
 
  }
 }

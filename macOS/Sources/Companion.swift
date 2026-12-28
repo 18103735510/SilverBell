@@ -59,6 +59,7 @@ final class Companion: NSObject, NSApplicationDelegate {
             lines = (try? JSONDecoder().decode([String: [String]].self, from: data)) ?? [:]
         }
         tick()
+        pet.transitionTo("entry")
         window.orderFrontRegardless()
         timer = Timer.scheduledTimer(withTimeInterval: 0.55, repeats: true) { [weak self] _ in self?.tick() }
         timer?.tolerance = 0.12
@@ -80,7 +81,7 @@ final class Companion: NSObject, NSApplicationDelegate {
         let desktop = codexWindows()
         if follow || pet.folded { host = desktop.host }
         place()
-        if Date() > replyUntil { hideBubble() }
+        if Date() > replyUntil && !pet.playingReaction { hideBubble() }
         if polling { return }
         polling = true
         queue.async { [self] in
@@ -92,12 +93,14 @@ final class Companion: NSObject, NSApplicationDelegate {
         }
     }
 
-    private func update(_ next: Snapshot) {
-        let changed = state.id != next.id || state.changed != next.changed
+    func update(_ next: Snapshot) {
+        let changed = state.id != next.id || state.changed != next.changed || state.phase.ended != next.phase.ended
         let finished = next.phase.ended && changed && state.id == next.id && next.changed >= launched
         state = next
         if changed {
-            acknowledged = next.phase.ended && next.changed < launched
+            pet.transitionTo(nil)
+            pet.trigger &+= 1
+            acknowledged = next.phase.ended && !finished
             hideBubble()
         }
         if finished {
@@ -128,13 +131,20 @@ final class Companion: NSObject, NSApplicationDelegate {
         }
     }
 
+    func finishAnimation() {
+        guard state.phase == .done && !acknowledged else { return }
+        acknowledged = true
+        hideBubble()
+        refresh()
+    }
+
     private func refresh() {
         let phase = state.phase.ended && acknowledged ? Phase.idle : state.phase
         let pose: Pose
         switch phase {
         case .tool: pose = .computer
         case .thinking: pose = Date().timeIntervalSince(state.lastTool) < 1.2 ? .computer : .waiting
-        case .done: pose = line.isEmpty ? .cheering : .medal
+        case .done: pose = line.isEmpty || pet.hasDone ? .cheering : .medal
         case .stopped: pose = .sad
         case .idle:
             let hour = Calendar.current.component(.hour, from: Date())
@@ -192,6 +202,7 @@ final class Companion: NSObject, NSApplicationDelegate {
         prefs.set(!attach, forKey: "free")
         savePosition()
         place()
+        pet.transitionTo("land")
     }
 
     private func savePosition() {
@@ -203,6 +214,7 @@ final class Companion: NSObject, NSApplicationDelegate {
     func toggleFold() {
         hideBubble()
         pet.folded.toggle()
+        pet.transitionTo(pet.folded ? nil : "entry")
         host = codexFrame()
         pet.toolTip = pet.folded ? "点按展开银铃 · 右键菜单" : "拖动调整位置 · 点底栏查看用量 · 右键菜单"
         place()
@@ -254,6 +266,7 @@ final class Companion: NSObject, NSApplicationDelegate {
         if Date().timeIntervalSince(lastTap) > 0.6 { record("taps", increment: 1) }
         lastTap = Date()
         func react(_ key: String, _ action: String? = nil) {
+            pet.transitionTo(nil)
             pet.trigger &+= 1
             pet.reaction = "tap_" + (action ?? key)
             say(key)

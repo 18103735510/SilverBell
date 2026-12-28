@@ -5,6 +5,55 @@ using System.Windows.Forms;
 using System.Text;
 using System.Linq;
 partial class Dragon{
+ void SessionChecks(){
+  var errors=new System.Collections.Generic.List<string>();
+  Action<bool,string> check=(ok,name)=>{if(!ok)errors.Add(name);};
+  var json=new System.Web.Script.Serialization.JavaScriptSerializer();
+  var cases=json.Deserialize<dynamic>(File.ReadAllText("session.json"));
+  const string a="01234567-89ab-cdef-0123-456789abcdef",b="01234567-89ab-cdef-0123-456789abcde0";
+  root=Path.GetFullPath("test-only/transitions/sessions");
+  Directory.CreateDirectory(root);
+  settings=Path.Combine(Path.GetDirectoryName(root),"position.txt");
+  volume=0;notifications.Checked=true;
+  var log=Path.Combine(root,"rollout-test-"+a+".jsonl");
+  var other=Path.Combine(root,"rollout-test-"+b+".jsonl");
+  var now=DateTime.UtcNow.AddMinutes(-1);
+  int step=0;
+  foreach(var item in cases["turns"]){
+   var row=new {timestamp=now.AddSeconds(++step).ToString("o"),type=item["kind"],payload=item["payload"]};
+   File.AppendAllText(log,json.Serialize(row)+"\n");
+   Follow(a);
+   string phase=active?(executing?"tool":"thinking"):(aborted?"stopped":"done");
+   check(phase==item["phase"],"turn "+step+" expected "+item["phase"]+" got "+phase);
+   if(phase=="thinking")check(!unread&&State(clock.ElapsedMilliseconds)==10,"stale end pose at "+step);
+   if(step==9)check(book.Turns==1,"duplicate finish recorded");
+  }
+  check(book.Turns==2,"only two completed turns");
+  var quota=cases["events"][0]["event"];
+  var message=new {type="message",role="assistant",phase="commentary",content=new[]{new {type="output_text",text="测试会话 A"}}};
+  File.AppendAllText(log,json.Serialize(new {timestamp=now.AddSeconds(19).ToString("o"),type="response_item",payload=message})+"\n");
+  quota["timestamp"]=now.AddSeconds(20).ToString("o");
+  File.AppendAllText(log,json.Serialize(quota)+"\n");
+  Follow(a);
+  rates.Add(1,25,500);speed=rates.Rate;accepted=last=DateTime.UtcNow;
+  check(limits.Low&&used==50&&note=="测试会话 A"&&!Rate.StartsWith("—"),"A data before switch");
+  File.WriteAllText(other,json.Serialize(new {timestamp=now.ToString("o"),type="event_msg",payload=new {type="task_started"}})+"\n");
+  Follow(b);
+  File.AppendAllText(log,json.Serialize(new {timestamp=now.AddSeconds(21).ToString("o"),type="event_msg",payload=new {type="task_complete"}})+"\n");
+  Follow(b);
+  check(active&&!unread&&used==0&&!limits.Low&&note==""&&rates.Count==0&&Rate.StartsWith("—"),"background A leaked into B");
+  int before=book.Turns;
+  Follow(a);check(!unread&&!active&&book.Turns==before,"return replays completion");
+  // Replace a live file without shrinking it. A byte count alone cannot identify the new log.
+  var replacement=json.Serialize(new {timestamp=now.ToString("o"),type="event_msg",payload=new {type="task_started"}});
+  File.Move(log,log+".old");
+  File.WriteAllText(log,replacement.PadRight((int)new FileInfo(log+".old").Length-1)+"\n");
+  Follow(a);check(active&&used==0&&!limits.Low&&!unread,"same-length log replacement retained stale data");
+  File.Delete(log);Follow(a);
+  check(!active&&!executing&&used==0&&!unread,"removed file retained state");
+  Require(errors.Count==0,string.Join(", ",errors));
+  Console.WriteLine("PASS 16 turn steps, parallel tools, unique finish, immediate restart, A/B isolation and log replacement");
+ }
  void Behavior(){
   const string id="01234567-89ab-cdef-0123-456789abcdef";
   foreach(string route in new[]{"/local/"+id,"\"/local/"+id+"\"","{\"route\":\"/local/"+id+"?tab=1\"}"})
@@ -15,6 +64,12 @@ partial class Dragon{
   foreach(var item in cases["events"]){
    Parse(serializer.Serialize(item["event"]).Replace("\":","\": "));
    Require(ContextPct=="25%"&&limits.Low==(bool)item["low"],"shared quota "+item["event"]["timestamp"]);
+  }
+  foreach(string source in new[]{"codex","Codex","codex ","codex-extra","other"}){
+   var data=new {limit_id=source,primary=new {window_minutes=300,used_percent=20,resets_at=4102444800L}};
+   var row=new {type="event_msg",timestamp="2025-01-01T00:00:15Z",payload=new {type="token_count",rate_limits=data}};
+   Parse(serializer.Serialize(row));
+   Require(five==(source=="codex"?"80%":"—")&&week=="—","exact quota source "+source);
   }
   ResetMetrics();
   foreach(var item in cases["routes"]){
@@ -127,6 +182,17 @@ internal static partial class SelectedChat {
    execute("UPDATE settings SET value=NULL WHERE rowid=3");
    if(Read(path)!="")throw new Exception("null route");
    execute("DELETE FROM settings WHERE rowid=3");
+   execute("CREATE TABLE logs(id INTEGER PRIMARY KEY,thread_id TEXT,ts INTEGER,ts_nanos INTEGER,target TEXT,feedback_log_body TEXT)");
+   Action<string,int,string> stream=(thread,ms,body)=>execute(
+    "INSERT INTO logs(thread_id,ts,ts_nanos,target,feedback_log_body) VALUES('"+thread+"',100,"+(ms*1000000)+",'codex_core::stream_events_utils','"+body+"')");
+   string begin="Output item item_type=\"message\"",end="}:handle_output_item_done: "+begin;
+   stream(id,100,begin);stream("other",200,begin);stream("other",400,end);stream(id,600,end);
+   if(StreamMs(path,id,100000,100700)!=500||StreamMs(path,"other",100000,100700)!=0||
+      StreamMs(path,"none",100000,100700)!=0||StreamMs(path,id,100000,103000)!=0)
+    throw new Exception("wrong thread, short or stale stream timing");
+   stream(id,650,begin);
+   if(StreamMs(path,id,100000,100700)!=0)throw new Exception("unpaired stream accepted");
+   Console.WriteLine("PASS SQLite stream isolation, 500 ms matched, short/stale/unpaired rejected and exact quota source");
   }finally{sqlite3_close(db);}
  }
 }

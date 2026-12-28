@@ -1,4 +1,4 @@
-﻿param([switch]$Test,[string]$Output)
+param([switch]$Test,[string]$Output)
 $ErrorActionPreference='Stop'
 $repo=Split-Path -Parent $PSScriptRoot
 $work=Join-Path ([IO.Path]::GetTempPath()) ("SilverBell-build-"+[guid]::NewGuid().ToString('N'))
@@ -10,7 +10,7 @@ if(!$Output){$Output=Join-Path $repo 'dist'}
 New-Item -Type Directory -Path "$plugin\bin" -Force|Out-Null
 New-Item -Type Directory -Path $Output -Force|Out-Null
 $Output=(Resolve-Path $Output).Path
-$target=Join-Path $Output "SilverBell-$version-rc.1-windows-x64.exe"
+$target=Join-Path $Output "SilverBell-$version-windows-x64.exe"
 if(Test-Path -LiteralPath $target){throw "Use a fresh output directory: $target"}
 $cc="$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 function Compile([string[]]$arguments){
@@ -19,8 +19,13 @@ function Compile([string[]]$arguments){
 }
 Push-Location $repo
 try{
- Copy-Item .agents $stage -Recurse
- foreach($name in '.codex-plugin','assets','skills'){Copy-Item "plugins\silverbell\$name" $plugin -Recurse}
+ # Never sweep unreviewed files into an installer from a developer checkout.
+ foreach($name in '.agents/plugins/marketplace.json','plugins/silverbell/.codex-plugin/plugin.json',
+                  'plugins/silverbell/assets/silverbell.png','plugins/silverbell/skills/silverbell/SKILL.md'){
+  $dest=Join-Path $stage $name
+  New-Item -Type Directory -Path (Split-Path $dest) -Force|Out-Null
+  Copy-Item -LiteralPath (Join-Path $repo $name) -Destination $dest
+ }
  $metadata="$plugin\.codex-plugin\plugin.json"
  $json=Get-Content $metadata -Raw -Encoding UTF8|ConvertFrom-Json
  $json.version=$version

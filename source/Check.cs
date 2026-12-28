@@ -12,6 +12,7 @@ partial class Dragon{
   var u=Message.Create(Handle,514,IntPtr.Zero,pos);WndProc(ref u);
  }
  void ClickCheck(){
+  selected="test-ui";
   int[] xs={88,82,43,136,70,108,75,63};
   int[] ys={52,20,40,82,98,97,123,138};
   int[] expected={11,7,2,9,13,10,12,15};
@@ -39,10 +40,12 @@ partial class Dragon{
    ClickAt(90,180);Application.DoEvents();Snap(details.DropDown,"rates");ClearSpeed();Require(details.DropDown.Visible,"meter");details.DropDown.Close();
   }
   Console.WriteLine("PASS 80 mouse message pairs, same-spot triple and usage panel");
-  surfaceKey="";scale=1;reactAt=-10000;
+  surfaceKey="";scale=1;reactAt=-10000;Follow("");
  }
  public static void MainCheck(){
-  SetProcessDPIAware();Application.EnableVisualStyles();var a=new Dragon();
+  SetProcessDPIAware();Application.EnableVisualStyles();
+  using(var session=new Dragon())session.SessionChecks();
+  var a=new Dragon();
   a.SetZoom(100);a.timedGreeting=true;a.settings=Path.GetFullPath("test-only/position.txt");a.book=new BondBook();a.habits="";a.petting=a.teas=a.cakes=0;a.nickname="";a.custom="";a.mood=1;a.volume=0;a.follow=true;
   a.FindHost();a.Home(1);Console.WriteLine("Host "+a.host+" "+a.bounds+" "+a.anchor+" DPI "+a.scale);
   for(int round=0;round<3;round++){

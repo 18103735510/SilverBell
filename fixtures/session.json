@@ -53,6 +53,24 @@
       "expected": "01234567-89ab-cdef-0123-456789abcde0"
     }
   ],
+  "turns": [
+    {"kind":"event_msg","payload":{"type":"task_started","turn_id":"t1"},"phase":"thinking"},
+    {"kind":"response_item","payload":{"type":"function_call","call_id":"a"},"phase":"tool"},
+    {"kind":"response_item","payload":{"type":"custom_tool_call","call_id":"b"},"phase":"tool"},
+    {"kind":"response_item","payload":{"type":"function_call_output","call_id":"a"},"phase":"tool"},
+    {"kind":"event_msg","payload":{"type":"token_count"},"phase":"tool"},
+    {"kind":"response_item","payload":{"type":"function_call_output","call_id":"unknown"},"phase":"tool"},
+    {"kind":"response_item","payload":{"type":"custom_tool_call_output","call_id":"b"},"phase":"thinking"},
+    {"kind":"event_msg","payload":{"type":"task_complete","turn_id":"t1"},"phase":"done"},
+    {"kind":"event_msg","payload":{"type":"turn_complete","turn_id":"t1"},"phase":"done"},
+    {"kind":"event_msg","payload":{"type":"turn_started","turn_id":"t2"},"phase":"thinking"},
+    {"kind":"event_msg","payload":{"type":"task_complete","turn_id":"t1"},"phase":"thinking"},
+    {"kind":"event_msg","payload":{"type":"turn_aborted","turn_id":"t2"},"phase":"stopped"},
+    {"kind":"event_msg","payload":{"type":"task_started"},"phase":"thinking"},
+    {"kind":"response_item","payload":{"type":"local_shell_call"},"phase":"tool"},
+    {"kind":"event_msg","payload":{"type":"task_complete"},"phase":"done"},
+    {"kind":"event_msg","payload":{"type":"task_started"},"phase":"thinking"}
+  ],
   "events": [
     {
       "low": true,

@@ -1,7 +1,9 @@
 ﻿$ErrorActionPreference='Stop'
 $work=Join-Path ([IO.Path]::GetTempPath()) ('SilverBell-test-'+[guid]::NewGuid().ToString("N"))
-Copy-Item (Join-Path $PSScriptRoot 'source') $work -Recurse
-Copy-Item (Join-Path $PSScriptRoot 'fixtures/session.json') $work
+New-Item -ItemType Directory -Path $work|Out-Null
+foreach($inputFile in 'source/*.cs','source/*.cmd','source/pet.png','source/extra.png','fixtures/session.json','fixtures/frames.json'){
+ Copy-Item (Join-Path $PSScriptRoot $inputFile) $work
+}
 Push-Location $work
 function Invoke-TestStep([string]$tool,[string[]]$parameters=@()){
  & $tool @parameters
@@ -27,6 +29,25 @@ try {
  }
  $sample.manifest|ConvertTo-Json -Depth 10|Set-Content (Join-Path $pack.FullName 'manifest.json') -Encoding Ascii
  & (Join-Path $PSScriptRoot 'tools/Test-Animation.ps1') -Pack $pack.FullName
+ $checker=Join-Path $PSScriptRoot 'tools/Test-Animation.ps1'
+ $to=Join-Path $work 'LocalAppData\SilverBell\animations\v1'
+ $digest=(Get-FileHash (Join-Path $pack.FullName 'manifest.json')).Hash
+ Set-Content (Join-Path $pack.FullName 'unlisted.txt') 'not a frame'
+ & $checker -Pack $pack.FullName -ImportTo $to -ExpectedManifestSha256 $digest
+ if((Test-Path "$to\unlisted.txt") -or (Get-FileHash "$to\manifest.json").Hash -ne $digest){throw 'Invalid staged pack'}
+ function Expect-Rejection($target,$hash){
+  try{& $checker -Pack $pack.FullName -ImportTo $target -ExpectedManifestSha256 $hash}
+  catch{return}
+  throw "Import accepted invalid case $target"
+ }
+ Expect-Rejection $to $digest
+ Expect-Rejection "$to-bad" ('0'*64)
+ New-Item -ItemType HardLink -Path "$work\duplicate.png" -Target "$($pack.FullName)\a.png"|Out-Null
+ Expect-Rejection "$to-bad" $digest
+ [IO.File]::WriteAllBytes("$($pack.FullName)\b.png",@(0))
+ if((Get-FileHash "$to\b.png").Hash -eq (Get-FileHash "$($pack.FullName)\b.png").Hash){throw 'Linked rather than copied'}
+ if(Test-Path "$to-bad"){throw 'Partial import exposed'}
+ Write-Host 'PASS pinned private import, whitelist, hard links rejected, no overwrite'
  Invoke-TestStep '.\build.cmd'
  $assembly=[Reflection.Assembly]::Load([IO.File]::ReadAllBytes((Join-Path $work 'DragonDock.exe')))
  $resources=$assembly.GetManifestResourceNames()

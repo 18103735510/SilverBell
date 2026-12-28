@@ -82,11 +82,17 @@ partial class Dragon {
 #if SILVER_TEST
  Dragon():this(Path.GetFullPath("test-only/no-assets")){}
 #else
- Dragon():this(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"animations")){}
+ Dragon():this(FramePlayer.Location(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+  AppDomain.CurrentDomain.BaseDirectory,Environment.GetEnvironmentVariable("SILVERBELL_ANIMATIONS"))){}
 #endif
  Dragon(string animationRoot){
  frames=new FramePlayer(animationRoot);
- Disposed+=(s,e)=>{frames.Dispose();sheet.Dispose();bonus.Dispose();};
+ Disposed+=(s,e)=>{
+  pulse.Dispose();frames.Dispose();sheet.Dispose();bonus.Dispose();
+  if(surface!=null)surface.Dispose();
+  if(visibleBubble!=null)visibleBubble.Dispose();
+  balloon.Dispose();if(bell!=null)bell.Dispose();
+ };
  foreach(string warning in frames.Warnings)Trace.TraceWarning("SilverBell animation: "+warning);
  LoadProfile();Text="银铃 · DragonDock";FormBorderStyle=FormBorderStyle.None;ShowInTaskbar=false;TopMost=true;StartPosition=FormStartPosition.Manual;
  using(var g=CreateGraphics())scale=Math.Max(1,g.DpiX/96f);
@@ -112,15 +118,15 @@ partial class Dragon {
  string op=args.Length==0?"--show":args[0];if(!HandleEntry(op))return;
  bool first;using(var mutex=new System.Threading.Mutex(true,"Local\\DragonDock-v1",out first)){
  if(!first&&op!="--preview")return;
- var app=new Dragon();
+ using(var app=new Dragon()){
  if(args.Length==1&&args[0]=="--preview"){
- app.sample=1;app.active=true;app.start=DateTime.UtcNow;app.note="正在检查任务进度和额度提示，稍后会把结果告诉你。";app.speed=32.5;app.used=28000;app.cap=100000;app.limits.shortTerm.pct=82;app.limits.weekly.pct=64;app.last=DateTime.Today.AddHours(12);
+ app.frames.Prepare("work");app.sample=1;app.active=true;app.start=DateTime.UtcNow;app.note="正在检查任务进度和额度提示，稍后会把结果告诉你。";app.speed=32.5;app.used=28000;app.cap=100000;app.limits.shortTerm.pct=82;app.limits.weekly.pct=64;app.last=DateTime.Today.AddHours(12);
  using(var b=app.Effects(0,9999))b.Save("preview.png",System.Drawing.Imaging.ImageFormat.Png);return;}
  app.StartControl(op=="--settings");app.pulse.Interval=40;
  if(op=="--bell")app.Collapse();
  app.Step();app.pulse.Start();
 
- Application.Run();GC.KeepAlive(app);GC.KeepAlive(mutex);
+ Application.Run();}
  }}
 }
 

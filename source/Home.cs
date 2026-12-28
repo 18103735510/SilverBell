@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Diagnostics;
 using System.IO;
 using System.Drawing;
@@ -109,20 +109,33 @@ partial class Dragon{
   },IntPtr.Zero);
   return ok&&count==1?onlyHost:IntPtr.Zero;
  }
+ bool hadHost;
+ void ChooseHost(IntPtr foreground,bool remembered,IntPtr initial){
+  // Only bootstrap from a background window once. Never pick a sibling on focus loss.
+  if(foreground!=IntPtr.Zero)host=foreground;
+  else if(!remembered)host=hadHost?IntPtr.Zero:initial;
+  if(host!=IntPtr.Zero)hadHost=true;
+ }
  void FindHost(){
 #if SILVER_TEST
   host=IntPtr.Zero;
 #else
-  IntPtr fg=GetForegroundWindow(),candidate=IntPtr.Zero;int pid;GetWindowThreadProcessId(fg,out pid);
+  IntPtr fg=GetForegroundWindow(),candidate=IntPtr.Zero;
+  int pid,previous;GetWindowThreadProcessId(fg,out pid);GetWindowThreadProcessId(host,out previous);
+  bool remembered=false;
   foreach(string name in new[]{"ChatGPT","Codex"})foreach(var p in Process.GetProcessesByName(name))using(p){
    try{
-    var h=p.MainWindowHandle;if(h==IntPtr.Zero||!IsWindowVisible(h))continue;
-    if(p.MainModule.FileName.IndexOf("OpenAI.Codex",StringComparison.OrdinalIgnoreCase)<0)continue;
-    RECT r;if(pid==p.Id&&GetWindowRect(fg,out r)&&r.r-r.l>400&&r.b-r.t>300){host=fg;return;}
-    if(candidate==IntPtr.Zero||!IsIconic(h))candidate=h;
+    if(p.SessionId!=localSession||p.MainModule.FileName.IndexOf("OpenAI.Codex",StringComparison.OrdinalIgnoreCase)<0)continue;
+    RECT r;
+    if(pid==p.Id&&IsWindowVisible(fg)&&!IsIconic(fg)&&GetWindowRect(fg,out r)&&r.r-r.l>340&&r.b-r.t>240){
+     ChooseHost(fg,false,IntPtr.Zero);return;
+    }
+    if(previous==p.Id)remembered=true;
+    var h=p.MainWindowHandle;
+    if(h!=IntPtr.Zero&&IsWindowVisible(h)&&!IsIconic(h)&&candidate==IntPtr.Zero)candidate=h;
    }catch(Exception){}
   }
-  host=candidate;
+  ChooseHost(IntPtr.Zero,remembered,candidate);
 #endif
  }
  [DllImport("user32.dll")] static extern IntPtr GetShellWindow();
@@ -143,16 +156,19 @@ partial class Dragon{
    away=!Foreground();movieScreen=Screen.FromHandle(fg).Bounds;
    fullscreen=away&&IsMovie(fg,movieScreen);
   }
-  if(!only&&fullscreen){if(!parked||!movieScreen.Contains(anchor))Park(movieScreen);return true;}
-  if(parked&&manualMovie&&follow&&host!=IntPtr.Zero&&IsIconic(host)&&!only)return true;
-  manualMovie=false;Unpark();
-  if(!follow)return true;
+  if(!follow){Unpark();return true;}
   if(now>=scan){FindHost();scan=now+950;}
-  if(host==IntPtr.Zero){attached=false;return true;}
-  if(IsIconic(host)||!IsWindowVisible(host)){
-   attached=false;if(only)return false;
-   Park(Screen.FromHandle(GetForegroundWindow()).WorkingArea);return true;
+  if(host!=IntPtr.Zero&&(IsIconic(host)||!IsWindowVisible(host))){
+   Unpark();attached=false;return !only;
   }
+  var homeScreen=Screen.FromRectangle(new Rectangle(parked?returnPoint:anchor,PetSize));
+  if(!only&&fullscreen&&homeScreen.Bounds==movieScreen&&
+     (host==IntPtr.Zero||Screen.FromHandle(host).Bounds==movieScreen)){
+   if(!parked)Park(homeScreen.WorkingArea);
+   return true;
+  }
+  Unpark();
+  if(host==IntPtr.Zero){attached=false;return !only;}
   if(now<track)return true;track=now+32;
   RECT r;if(DwmGetWindowAttribute(host,9,out r,16)!=0&&!GetWindowRect(host,out r))return true;
   bounds=Rectangle.FromLTRB(r.l,r.t,r.r,r.b);
@@ -175,7 +191,9 @@ partial class Dragon{
  }
  bool TryAttach(){
   FindHost();RECT r;
-  if(host==IntPtr.Zero||IsIconic(host)||DwmGetWindowAttribute(host,9,out r,16)!=0)return false;
+  if(host==IntPtr.Zero||IsIconic(host)||!IsWindowVisible(host)||
+     Screen.FromHandle(host).Bounds!=Screen.FromRectangle(new Rectangle(anchor,PetSize)).Bounds||
+     DwmGetWindowAttribute(host,9,out r,16)!=0)return false;
   int w=PetSize.Width,h=PetSize.Height;
   if(anchor.Y+h/2<r.t||anchor.Y+h/2>r.b)return false;
   int dl=Math.Min(Math.Abs(anchor.X+w-r.l),Math.Abs(anchor.X-r.l));
@@ -186,6 +204,9 @@ partial class Dragon{
   Remember(-1);Save();return true;
  }
  void Drop(){
+  if(follow&&(!attached||Screen.FromRectangle(new Rectangle(anchor,PetSize)).Bounds!=Screen.FromRectangle(new Rectangle(initial,PetSize)).Bounds)){
+   follow=attached=only=false;Remember(-1);
+  }
   if(follow&&attached){
    if(Math.Abs(anchor.X-initial.X)>Px(75)){follow=false;attached=false;only=false;}
    else {
@@ -195,7 +216,7 @@ partial class Dragon{
    Remember(-1);Save();if(follow)return;
   }
   if(!follow&&TryAttach())return;
-  SnapTo(global::Dock.Snap(anchor,PetSize,Screen.FromPoint(Cursor.Position).WorkingArea,Px(38)));
+  SnapTo(global::Dock.Snap(anchor,PetSize,Screen.FromRectangle(new Rectangle(anchor,PetSize)).WorkingArea,Px(38)));
  }
 }
 

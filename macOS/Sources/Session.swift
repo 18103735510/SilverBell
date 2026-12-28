@@ -58,6 +58,7 @@ final class EventReader {
     private let fractional = ISO8601DateFormatter()
     private let plain = ISO8601DateFormatter()
     private var calls = Set<String>()
+    private var turnID: String?
     private var latest = Date.distantPast
     private var since: Date?
     private var samples = [(end: Date, count: Int, duration: TimeInterval)]()
@@ -71,6 +72,9 @@ final class EventReader {
               let time = fractional.date(from: stamp) ?? plain.date(from: stamp),
               time >= latest, let a = e["payload"] as? Object, let kind = e["type"] as? String else { return }
         let type = a["type"] as? String ?? ""
+        let turn = a["turn_id"] as? String
+        if !(kind == "event_msg" && (type == "task_started" || type == "turn_started")),
+           let turnID, !turnID.isEmpty, let turn, !turn.isEmpty, turnID != turn { return }
         if kind == "token_usage_record" {
             guard let usage = a["usage"] as? Object else { return }
             latest = time
@@ -87,6 +91,7 @@ final class EventReader {
         } else if kind == "event_msg" {
             switch type {
             case "task_started", "turn_started":
+                turnID = turn
                 calls.removeAll()
                 samples.removeAll()
                 state.speed = nil
@@ -96,7 +101,9 @@ final class EventReader {
                 state.changed = time
                 since = time
             case "task_complete", "turn_complete", "turn_aborted", "task_aborted":
-                state.phase = type.hasSuffix("aborted") ? .stopped : .done
+                let phase: Phase = type.hasSuffix("aborted") ? .stopped : .done
+                guard state.phase != phase else { return }
+                state.phase = phase
                 state.changed = time
                 calls.removeAll()
                 since = nil
@@ -122,7 +129,7 @@ final class EventReader {
             default: return
             }
         } else if kind == "response_item", !state.phase.ended {
-            let key = a["call_id"] as? String ?? "tool"
+            let key = a["call_id"] as? String ?? ""
             switch type {
             case "custom_tool_call", "function_call", "local_shell_call": calls.insert(key)
             case "custom_tool_call_output", "function_call_output", "local_shell_call_output":

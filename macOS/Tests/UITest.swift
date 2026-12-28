@@ -1,5 +1,13 @@
 import AppKit
 
+private extension FramePlayer {
+    func readySample(_ action: String, trigger: Int, ms: Int, fallback: Int) -> (NSImage?, Int) {
+        _ = sample(action, trigger: trigger, ms: ms, fallback: fallback)
+        waitForLoader()
+        return sample(action, trigger: trigger, ms: ms, fallback: fallback)
+    }
+}
+
 @main
 struct UITest {
     static func main() throws {
@@ -16,15 +24,93 @@ struct UITest {
         }
         try JSONSerialization.data(withJSONObject: pack["manifest"]!).write(to: root.appendingPathComponent("manifest.json"))
         let player = FramePlayer(root: root)
-        let a = player.sample("work", trigger: 0, ms: 0, fallback: 0).0
-        let b = player.sample("work", trigger: 0, ms: 30, fallback: 0).0
+        precondition(player.animated && player.hasOnce("done"), "manifest did not register clips")
+        precondition(player.sample("done", trigger: 1, ms: 0, fallback: 0).0 == nil)
+        player.cancel()
+        precondition(player.sample("work", trigger: 0, ms: 0, fallback: 0).0 == nil)
+        let a = player.readySample("work", trigger: 0, ms: 0, fallback: 0).0
+        let b = player.readySample("work", trigger: 0, ms: 30, fallback: 0).0
         precondition(a != nil && b != nil && a !== b)
-        precondition(player.sample("work", trigger: 0, ms: 100, fallback: 0).0 === a)
-        precondition(player.sample("done", trigger: 0, ms: 120, fallback: 0).0 != nil)
-        precondition(player.sample("done", trigger: 0, ms: 220, fallback: 0).0 == nil)
-        precondition(player.sample("done", trigger: 1, ms: 225, fallback: 0).0 != nil)
+        precondition(player.readySample("work", trigger: 0, ms: 100, fallback: 0).0 === a)
+        precondition(player.readySample("done", trigger: 0, ms: 120, fallback: 0).0 != nil)
+        precondition(player.playingOnce("done", trigger: 0, ms: 219))
+        precondition(player.readySample("done", trigger: 0, ms: 220, fallback: 0).0 == nil)
+        precondition(player.endedOnce("done", trigger: 0, ms: 220))
+        precondition(!player.endedOnce("done", trigger: 1, ms: 220))
+        precondition(player.readySample("done", trigger: 1, ms: 225, fallback: 0).0 != nil)
+        let timeline = FramePlayer(root: root)
+        for row in pack["timeline"] as! [[Any]] {
+            let (image, pose) = timeline.readySample(row[0] as! String, trigger: row[1] as! Int, ms: row[2] as! Int, fallback: 0)
+            let name = row[3] as! String
+            let expected = name == "a" ? a : b
+            precondition(pose == 1 && (name == "fallback" ? image == nil : image?.tiffRepresentation == expected?.tiffRepresentation))
+        }
+        let manifest = root.appendingPathComponent("manifest.json")
+        let valid = (pack["manifest"] as! Object)["clips"] as! Object
+        func load(_ rows: [Object]) throws -> FramePlayer {
+            var clips = valid
+            clips["work"] = ["fallback":"work", "loop":true, "frames":rows] as Object
+            try JSONSerialization.data(withJSONObject: ["version":1, "clips":clips] as Object).write(to: manifest)
+            return FramePlayer(root: root)
+        }
+        let firstRow: Object = ["file":"a.png","ms":30]
+        for invalid in pack["invalidFrames"] as! [Object] {
+            let test = try load([firstRow, invalid])
+            let sample = test.readySample("work", trigger: 0, ms: 0, fallback: 0)
+            precondition(sample.0 == nil && sample.1 == 1)
+            precondition(test.readySample("done", trigger: 0, ms: 1, fallback: 0).0 != nil)
+        }
+        weak var released: NSImage?
+        try autoreleasepool {
+            let repeated = try load(Array(repeating: firstRow, count: 600))
+            let frame = repeated.readySample("work", trigger: 0, ms: 0, fallback: 0).0
+            precondition(frame != nil && repeated.readySample("work", trigger: 0, ms: 17999, fallback: 0).0 === frame)
+            released = frame
+        }
+        precondition(released == nil)
+        let groups = pack["poses"] as! [[Any]]
+        var allClips = Object()
+        for group in groups {
+            for name in group.dropFirst(2) {
+                allClips[name as! String] = ["fallback":group[0], "loop":false, "frames":[firstRow]] as Object
+            }
+        }
+        try JSONSerialization.data(withJSONObject: ["version":1,"clips":allClips] as Object).write(to: manifest)
+        let allActions = FramePlayer(root: root)
+        for group in groups {
+            for name in group.dropFirst(2) {
+                let action = name as! String
+                precondition(allActions.readySample(action, trigger: 0, ms: 0, fallback: -1).0 != nil)
+                let end = allActions.readySample(action, trigger: 0, ms: 30, fallback: -1)
+                precondition(end.0 == nil && end.1 == (group[1] as! Int))
+            }
+        }
+        // 24 x 12 MiB logical canvases. The first and last clips must both remain accessible.
+        let large = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 512, pixelsHigh: 512, bitsPerSample: 8,
+            samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 2048, bitsPerPixel: 32)!
+        memset(large.bitmapData!, 0, 512 * 2048)
+        large.setColor(.red, atX: 1, y: 1)
+        try large.representation(using: .png, properties: [:])!.write(to: root.appendingPathComponent("large.png"))
+        let rows: [Object] = Array(repeating: ["file":"large.png", "ms":42], count: 12)
+        let many = allClips.mapValues { _ in ["fallback":"idle", "loop":false, "frames":rows] as Object }
+        try JSONSerialization.data(withJSONObject: ["version":1,"clips":many] as Object).write(to: manifest)
+        let bounded = FramePlayer(root: root)
+        for name in many.keys {
+            precondition(bounded.readySample(name, trigger: 1, ms: 9000, fallback: -1).0 != nil)
+            precondition(bounded.readySample(name, trigger: 1, ms: 9504, fallback: -1).0 == nil)
+        }
+        bounded.cancel()
+        let gesture: Object = ["fallback":"happy", "loop":false, "frames":Array(repeating:firstRow, count:100)]
+        try JSONSerialization.data(withJSONObject: ["version":1, "clips":["tap_head":gesture, "done":gesture]] as Object).write(to: manifest)
+        let short = FramePlayer(root: root)
+        for (action, duration) in [("tap_head", 1000), ("done", 2000)] {
+            _ = short.sample(action, trigger: 1, ms: 10, fallback: 0)
+            precondition(short.readySample(action, trigger: 1, ms: duration + 9, fallback: 0).0 != nil)
+            precondition(short.endedOnce(action, trigger: 1, ms: duration + 10))
+        }
+        try JSONSerialization.data(withJSONObject: pack["manifest"]!).write(to: manifest)
         try Data([0]).write(to: root.appendingPathComponent("b.png"))
-        let bad = FramePlayer(root: root).sample("work", trigger: 0, ms: 0, fallback: 0)
+        let bad = FramePlayer(root: root).readySample("work", trigger: 0, ms: 0, fallback: 0)
         precondition(bad.0 == nil && bad.1 == 1)
         let first = NSImage(size: NSSize(width: 2, height: 2))
         let last = NSImage(size: first.size)
@@ -32,7 +118,7 @@ struct UITest {
         precondition(loop.at(0) === first && loop.at(29) === first && loop.at(30) === last)
         precondition(loop.at(99) === last && loop.at(100) === first)
         precondition(FramePlayer.Clip(pictures: [first], ends: [100], loop: false).at(100) == nil)
-        let companion = Companion(home: out)
+        let companion = Companion(home: root)
         companion.applicationDidFinishLaunching(Notification(name: NSApplication.didFinishLaunchingNotification))
         let window = companion.window
         let pet = companion.pet
@@ -49,6 +135,24 @@ struct UITest {
         precondition(pet.folded && window.frame.width == 36 && !companion.bubble.isVisible)
         companion.toggleFold()
         precondition(!pet.folded && window.frame.height == 198)
+        let started = Date()
+        companion.update(Snapshot(id: "A", phase: .thinking, changed: started))
+        let generation = pet.trigger
+        companion.update(Snapshot(id: "A", phase: .thinking, changed: started))
+        precondition(pet.trigger == generation)
+        companion.update(Snapshot(id: "A", phase: .thinking, changed: started.addingTimeInterval(1)))
+        precondition(pet.trigger != generation)
+        companion.toggleFold()
+        companion.update(Snapshot(id: "A", phase: .done, changed: started.addingTimeInterval(2)))
+        precondition(pet.folded && pet.phase == .done && !companion.bubble.isVisible)
+        companion.update(Snapshot(id: "B", phase: .thinking, changed: started))
+        precondition(pet.phase == .thinking)
+        companion.update(Snapshot(id: "A", phase: .done, changed: started.addingTimeInterval(2)))
+        precondition(pet.phase == .idle && !companion.bubble.isVisible)
+        companion.update(Snapshot(id: "A", phase: .thinking, changed: started.addingTimeInterval(3)))
+        companion.update(Snapshot(id: "A", phase: .stopped, changed: started.addingTimeInterval(4)))
+        precondition(pet.phase == .stopped)
+        companion.toggleFold()
         let states: [(Phase, Pose, String)] = [(.idle, .waiting, "待机"), (.thinking, .waiting, "思考中"),
             (.tool, .computer, "执行中"), (.done, .cheering, "已完成"), (.stopped, .sad, "已中止"),
             (.idle, .happy, "待机"), (.idle, .sleepy, "待机"), (.done, .medal, "已完成")]

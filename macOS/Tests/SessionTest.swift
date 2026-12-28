@@ -16,9 +16,27 @@ struct SessionTest {
             precondition((id ?? "") == (item["expected"] as! String))
         }
         let reader = EventReader()
+        let turns = EventReader()
+        let phases: [String:Phase] = ["thinking":.thinking,"tool":.tool,"done":.done,"stopped":.stopped]
+        for (index, item) in (cases["turns"] as! [Object]).enumerated() {
+            let row: Object = ["type":item["kind"]!, "payload":item["payload"]!,
+                               "timestamp":String(format: "2025-01-01T00:00:%02dZ", index + 1)]
+            let previous = turns.state.changed
+            turns.consume(try JSONSerialization.data(withJSONObject: row))
+            precondition(turns.state.phase == phases[item["phase"] as! String], "turn step \(index + 1)")
+            if index == 8 { precondition(turns.state.changed == previous, "duplicate finish") }
+        }
         for item in cases["events"] as! [Object] {
             reader.consume(try JSONSerialization.data(withJSONObject: item["event"]!))
             precondition(reader.state.low == (item["low"] as! Bool) && reader.state.percent == "25.0%")
+        }
+        for source in ["codex","Codex","codex ","codex-extra","other"] {
+            let limits: Object = ["limit_id":source, "primary":["window_minutes":300,"used_percent":20,"resets_at":4102444800]]
+            let payload: Object = ["type":"token_count","rate_limits":limits]
+            let row: Object = ["type":"event_msg","timestamp":"2025-01-01T00:00:15Z","payload":payload]
+            reader.consume(try JSONSerialization.data(withJSONObject: row))
+            precondition(reader.state.limits[300]?.remaining == (source == "codex" ? 80.0 : nil))
+            precondition(reader.state.limits[10080] == nil)
         }
         let fm = FileManager.default
         let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)

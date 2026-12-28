@@ -6,21 +6,23 @@ bash build.sh
 bash ui-test.sh
 arch=$(uname -m)
 version=$(plutil -extract CFBundleShortVersionString raw Info.plist)
-name="SilverBell-$version-rc.1-macOS-$arch"
+name="SilverBell-$version-macOS-$arch"
 out="$(mktemp -d "$PWD/build/candidate.XXXXXX")"
 root="$out/$name"
-mkdir -p "$root/plugins"
-cp -R .agents "$root/"
-cp README.md ../NOTICE.md ../LICENSE ../RC.md "$root/"
+mkdir -p "$root/.agents/plugins"
+cp .agents/plugins/marketplace.json "$root/.agents/plugins/"
+cp README.md ../NOTICE.md ../LICENSE "$root/"
 # Include only the expected plugin tree and the just-built application.
-mkdir "$root/plugins/silverbell-mac"
-for part in .codex-plugin skills SilverBell.app; do
-  ditto "plugins/silverbell-mac/$part" "$root/plugins/silverbell-mac/$part"
-done
+source_plugin=plugins/silverbell-mac
+mkdir -p "$root/$source_plugin/.codex-plugin" "$root/$source_plugin/skills/silverbell-mac"
+cp "$source_plugin/.codex-plugin/plugin.json" "$root/$source_plugin/.codex-plugin/"
+cp "$source_plugin/skills/silverbell-mac/SKILL.md" "$root/$source_plugin/skills/silverbell-mac/"
+ditto "$source_plugin/SilverBell.app" "$root/$source_plugin/SilverBell.app"
 ditto -c -k --keepParent "$root" "$out/$name.zip"
 ditto -x -k "$out/$name.zip" "$out/check"
 plugin="$out/check/$name/plugins/silverbell-mac"
 app="$plugin/SilverBell.app"
+test ! -e "$app/Contents/Resources/animations"
 test -s "$plugin/.codex-plugin/plugin.json"
 test -s "$plugin/skills/silverbell-mac/SKILL.md"
 test -s "$out/check/$name/.agents/plugins/marketplace.json"

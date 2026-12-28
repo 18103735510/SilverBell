@@ -8,15 +8,40 @@ final class PetView: NSView {
     var label = "待机"
     var percent = "—"
     var phase = Phase.idle
-    var folded = false
+    var folded = false { didSet { if folded { player.cancel() } } }
+    var hasDone: Bool { player.hasOnce("done") }
+    var playingReaction: Bool {
+        guard !folded, let reaction else { return false }
+        return player.playingOnce(reaction, trigger: trigger, ms: Int(ProcessInfo.processInfo.systemUptime * 1000))
+    }
     var scale: CGFloat = 1
     var low = false
-    private let player = FramePlayer(root: Bundle.main.resourceURL?.appendingPathComponent("animations"))
+    private let player = FramePlayer(root: FramePlayer.location)
     private var refreshTimer: Timer?
+    private var transition: String?
+    func transitionTo(_ name: String?) {
+        transition = nil
+        guard let name, !folded, player.hasOnce(name) else { return }
+        trigger &+= 1
+        transition = name
+        needsDisplay = true
+    }
+    private func advance() {
+        let now = Int(ProcessInfo.processInfo.systemUptime * 1000)
+        if let name = transition, !player.hasOnce(name) || player.endedOnce(name, trigger: trigger, ms: now) {
+            transition = nil
+        }
+        if player.endedOnce(action, trigger: trigger, ms: now) {
+            if reaction != nil { owner?.hideBubble() }
+            else if action == "done" { owner?.finishAnimation() }
+        }
+        needsDisplay = true
+    }
     var reaction: String?
     var trigger = 0
     private var action: String {
         if dragging { return "drag" }
+        if let transition { return transition }
         if let reaction, pose == .happy { return reaction }
         switch pose {
         case .computer: return "work"
@@ -31,10 +56,10 @@ final class PetView: NSView {
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         refreshTimer?.invalidate()
-        guard window != nil, player.animated else { return }
+        guard window != nil, player.animated else { player.cancel(); return }
         let timer = Timer(timeInterval: 1.0 / 60, repeats: true) { [weak self] timer in
             guard let self else { timer.invalidate(); return }
-            if !self.folded { self.needsDisplay = true }
+            if !self.folded { self.advance() }
         }
         RunLoop.main.add(timer, forMode: .common)
         refreshTimer = timer
@@ -114,6 +139,7 @@ final class PetView: NSView {
         let p = NSEvent.mouseLocation
         let dx = p.x - start.x, dy = p.y - start.y
         guard dragging || hypot(dx, dy) > 5 else { return }
+        transition = nil
         dragging = true
         owner?.hideBubble()
         window?.setFrameOrigin(CGPoint(x: origin.x + dx, y: origin.y + dy))

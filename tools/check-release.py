@@ -35,8 +35,7 @@ for root, name in [(repo, "silverbell"), (mac, "silverbell-mac")]:
     plugin = root / "plugins" / name
     metadata = load(plugin / ".codex-plugin/plugin.json")
     check(metadata["name"] == name, name + " identity")
-    if root == mac:
-        check(metadata["version"] == version, name + " version")
+    check(metadata["version"] == version, name + " version")
     check((plugin / "skills" / name / "SKILL.md").is_file(), name + " skill")
 art = (repo / "ARTWORK.md").read_text(encoding="utf-8-sig")
 for name in ("pet.png", "extra.png"):
@@ -51,6 +50,11 @@ swift = (mac / "Sources/FramePlayer.swift").read_text()
 names = re.findall(r'"([a-z_]+)"', windows.split("actions = {")[1].split("};")[0])
 mac_names = swift.split('actions = Set("')[1].split('"')[0].split()
 check(set(names) == set(mac_names), "animation names")
-for name in ("frames", "session"):
-    load(repo / "fixtures" / (name + ".json"))
+frames = load(repo / "fixtures/frames.json")
+groups = frames["poses"]
+tested = [action for _, _, *actions in groups for action in actions]
+check(sorted(tested) == sorted(names) == sorted(mac_names), "missing or duplicate tested action")
+check(sorted(cell for _, cell, *_ in groups) == [0, 1, 2, 3, 4, 5, 7], "static cells")
+session = load(repo / "fixtures/session.json")
+check(all(session[k] for k in ("routes", "events", "turns")), "empty session fixture")
 print(f"PASS {version}, both marketplaces, {len(originals)} originals, 2 sheets, {len(names)} actions and fixtures")

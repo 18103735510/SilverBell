@@ -52,6 +52,7 @@ partial class Dragon {
  void Collapse(){
   if(bell==null)bell=new BellButton((int)Math.Round(UiScale*26),Recall);
   if(stopSignal!=null)Pause(false);
+  frames.Cancel();InterruptEvents();
   collapsed=true;findAt=0;began=-10000;pendingAlert="";balloon.Hide();Hide();
   anchorHost=IntPtr.Zero;pulse.Interval=16;TrackButton(clock.ElapsedMilliseconds);
  }

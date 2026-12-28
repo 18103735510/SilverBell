@@ -1,8 +1,34 @@
 {
   "files": {
     "a.png": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAADklEQVR4nGNgAIL/QAQABQQB/2JtIyYAAAAASUVORK5CYII=",
-    "b.png": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAADUlEQVR4nGNgAIP//wEDBgH/ZwOdIgAAAABJRU5ErkJggg=="
+    "b.png": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAADUlEQVR4nGNgAIP//wEDBgH/ZwOdIgAAAABJRU5ErkJggg==",
+    "mixed.png": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAAAQSURBVBhXYwCB/2AEBgwMABb7Af+ZhMYGAAAAAElFTkSuQmCC",
+    "opaque.png": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAAASSURBVBhXY/jPwPAfhKEMhv8AR8oH+ax4QrwAAAAASUVORK5CYII=",
+    "blank.png": "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAAAMSURBVBhXY0ADDAwAABIAAaMn47oAAAAASUVORK5CYII="
   },
+  "poses": [
+    ["idle",0,"idle","thinking","entry","drag","land"],
+    ["work",1,"work","tap_laptop"],
+    ["low",2,"low","stopped","tap_rapid"],
+    ["done",3,"done"],
+    ["happy",4,"happy","tap_head","tap_horn","tap_curl","tap_hold","tap_ear","tap_left_cheek","tap_right_cheek","tap_hand","tap_wake"],
+    ["sleep",5,"sleep","night"],
+    ["medal",7,"medal"]
+  ],
+  "timeline": [
+    ["work",0,0,"a"], ["work",0,29,"a"], ["work",0,30,"b"], ["work",0,99,"b"],
+    ["work",0,100,"a"], ["work",0,900099,"b"], ["done",1,900100,"a"],
+    ["done",1,900199,"b"], ["done",1,900200,"fallback"], ["done",2,900205,"a"],
+    ["work",0,900265,"a"], ["done",2,900280,"a"], ["done",2,900310,"b"],
+    ["done",3,900311,"a"], ["done",3,900411,"fallback"]
+  ],
+  "invalidFrames": [
+    {"file":"absent.png","ms":10}, {"file":"mixed.png","ms":10},
+    {"file":"opaque.png","ms":10}, {"file":"blank.png","ms":10},
+    {"file":"../a.png","ms":10}, {"file":"/a.png","ms":10},
+    {"file":"b.png","ms":0}, {"file":"b.png","ms":-1}, {"file":"b.png","ms":60001},
+    {"file":"b.png","ms":3.5}, {"file":"b.png","ms":true}, {"file":"b.png","ms":"30"}
+  ],
   "manifest": {
     "version": 1,
     "clips": {

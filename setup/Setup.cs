@@ -19,21 +19,28 @@ sealed partial class Setup:Form {
  static readonly string[] files=asm.GetManifestResourceNames().Where(s=>s.StartsWith("pkg/")).Select(s=>s.Substring(4)).ToArray();
  static string local=Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
  static readonly JavaScriptSerializer json=new JavaScriptSerializer(){MaxJsonLength=8000000};
- static string cli,home,cache;
+ static string home,cache;
+#if !SETUP_TEST
+ static string cli;
+#endif
  static string exe{get{return Path.Combine(cache,"bin","DragonDock.exe");}}
  static Stream Resource(string name){return asm.GetManifestResourceStream("pkg/"+name);}
  static void Init(){
+#if !SETUP_TEST
   home=Environment.GetEnvironmentVariable("CODEX_HOME");
   if(string.IsNullOrEmpty(home))home=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),".codex");
   cache=Path.Combine(home,@"plugins\cache\silverbell-local\silverbell",ReleaseInfo.Version);
   var bin=Path.Combine(local,@"OpenAI\Codex\bin");
   if(Directory.Exists(bin))cli=Directory.GetFiles(bin,"codex.exe",SearchOption.AllDirectories).OrderByDescending(File.GetLastWriteTimeUtc).FirstOrDefault();
   if(cli==null&&!Directory.Exists(cache))throw new Exception("未找到 Codex 桌面端附带的命令行工具，请先安装或更新 Codex。");
+#endif
  }
+#if !SETUP_TEST
  static Process Start(string args){
   var p=new Process{StartInfo=new ProcessStartInfo(cli,args){UseShellExecute=false,WorkingDirectory=Path.GetDirectoryName(cli),CreateNoWindow=true,RedirectStandardInput=true,RedirectStandardOutput=true,RedirectStandardError=true,StandardOutputEncoding=Encoding.UTF8,StandardErrorEncoding=Encoding.UTF8}};
   p.Start();p.BeginErrorReadLine();return p;
  }
+#endif
  static string Command(string args){
 #if SETUP_TEST
   return Simulate(args);
@@ -54,6 +61,17 @@ sealed partial class Setup:Form {
     if(!sha.ComputeHash(a).SequenceEqual(sha.ComputeHash(b)))throw new Exception("本机银铃和安装包版本不一致，未修改授权。");
   }
  }
+ static string ManifestText(Stream stream){
+  if(stream.Length>65536)throw new InvalidDataException("插件市场清单过大。");
+  using(var buffer=new MemoryStream()){
+   stream.CopyTo(buffer);
+   try{
+    return new UTF8Encoding(false,true).GetString(buffer.ToArray()).Replace("\r\n","\n");
+   }catch(DecoderFallbackException){
+    throw new Exception("本地插件源与向导版本不一致，未执行安装。");
+   }
+  }
+ }
  static void InstallFrom(string root){
   foreach(string file in files){
    string dest=Path.GetFullPath(Path.Combine(root,file));
@@ -62,6 +80,36 @@ sealed partial class Setup:Form {
    using(var src=Resource(file))using(var dst=new FileStream(dest,FileMode.CreateNew))src.CopyTo(dst);
   }
   CheckFiles(Path.Combine(root,prefix),true);
+ }
+ // Only quarantine a new cache made entirely of verified package files.
+ // A failed CLI can leave a partial or even a complete copy before it exits.
+ static bool PackageSubset(string dir){
+  if((File.GetAttributes(dir)&FileAttributes.ReparsePoint)!=0)return false;
+  foreach(string path in Directory.EnumerateFileSystemEntries(dir)){
+   var attrs=File.GetAttributes(path);
+   if((attrs&FileAttributes.ReparsePoint)!=0)return false;
+   string name=prefix+path.Substring(cache.Length+1).Replace('\\','/');
+   if((attrs&FileAttributes.Directory)!=0){
+    if(!files.Any(f=>f.StartsWith(name+"/",StringComparison.Ordinal))||!PackageSubset(path))return false;
+   }else{
+    if(!files.Contains(name))return false;
+    using(var a=Resource(name))using(var b=File.OpenRead(path))using(var sha=SHA256.Create())
+     if(!sha.ComputeHash(a).SequenceEqual(sha.ComputeHash(b)))return false;
+   }
+  }
+  return true;
+ }
+ static void AddPlugin(){
+  if(Directory.Exists(cache))throw new IOException("安装期间插件缓存已变化，请重新检查。");
+  try{
+   Command("plugin add "+id+" --json");CheckFiles(cache,false);
+  }catch(Exception error){
+   if(Directory.Exists(cache)){
+    if(!PackageSubset(cache))throw new IOException("安装未完成，缓存含无法确认的内容，已原样保留。请先在 Codex 中检查插件。",error);
+    Directory.Move(cache,Path.Combine(home,".silverbell-recovery-"+Guid.NewGuid().ToString("N")));
+   }
+   throw;
+  }
  }
  // Only upgrade sources previously created by this wizard. Keep the old
  // plugin directory for recovery and never rewrite a developer checkout.
@@ -72,7 +120,7 @@ sealed partial class Setup:Form {
   if((string)metadata["name"]!="silverbell"||!Version.TryParse((string)metadata["version"],out previous))
    throw new Exception("本地插件源标识异常。");
   if(previous>=new Version(ReleaseInfo.Version)){
-   CheckFiles(folder,true);Command("plugin add "+id+" --json");CheckFiles(cache,false);return;
+   CheckFiles(folder,true);AddPlugin();return;
   }
   var parent=Path.Combine(local,"SilverBell");
   if(!String.Equals(Path.GetDirectoryName(existing),parent,StringComparison.OrdinalIgnoreCase)||
@@ -87,7 +135,7 @@ sealed partial class Setup:Form {
   Directory.Move(folder,backup);
   try{
    Directory.Move(next,folder);
-   CheckFiles(folder,true);Command("plugin add "+id+" --json");CheckFiles(cache,false);
+   CheckFiles(folder,true);AddPlugin();
   }catch{
    if(Directory.Exists(folder)&&!Directory.Exists(next))Directory.Move(folder,next);
    Directory.Move(backup,folder);throw;
@@ -101,14 +149,16 @@ sealed partial class Setup:Form {
    string existing=Path.GetFullPath((string)source["root"]);
 
    const string manifest=".agents/plugins/marketplace.json";
-   using(var src=Resource(manifest))using(var dst=File.OpenRead(Path.Combine(existing,manifest)))using(var sha=SHA256.Create())
-    if(!sha.ComputeHash(src).SequenceEqual(sha.ComputeHash(dst)))throw new Exception("本地插件源与向导版本不一致，未执行安装。");
+   string packaged,installed;
+   using(var src=Resource(manifest))packaged=ManifestText(src);
+   using(var dst=File.OpenRead(Path.Combine(existing,manifest)))installed=ManifestText(dst);
+   if(!string.Equals(packaged,installed,StringComparison.Ordinal))throw new Exception("本地插件源与向导版本不一致，未执行安装。");
    InstallExisting(existing);return;
   }
   var root=Path.Combine(local,"SilverBell","marketplace-"+ReleaseInfo.Version);
   if(Directory.Exists(root))root+="-"+Guid.NewGuid().ToString("N");
   InstallFrom(root);
   Command("plugin marketplace add \""+root+"\"");
-  Command("plugin add "+id+" --json");CheckFiles(cache,false);
+  AddPlugin();
  }
 }

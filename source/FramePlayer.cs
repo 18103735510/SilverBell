@@ -1,9 +1,11 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using System.Web.Script.Serialization;
@@ -16,10 +18,19 @@ internal sealed class FramePlayer : IDisposable {
     }
     sealed class Clip : IDisposable {
         internal bool loop;
-        internal int duration;
+        internal int duration,offset,window;
+        internal Bitmap poster;
+        internal int[] slots;
+        internal Frame[] rows;
+        internal long cost, touched;
+        internal bool ready, failed;
         internal readonly List<int> ends = new List<int>();
         internal readonly List<Bitmap> images = new List<Bitmap>();
-        public void Dispose() { foreach (var b in images) b.Dispose(); images.Clear(); }
+        internal Bitmap[] owned;
+        public void Dispose() {
+            if(owned!=null)foreach(var b in owned)if(b!=null)b.Dispose();
+            owned=null; images.Clear();
+        }
     }
     static readonly string[] actions = {
         "idle","work","low","stopped","done","happy","night","medal","thinking","entry","sleep","drag","land",
@@ -33,21 +44,54 @@ internal sealed class FramePlayer : IDisposable {
     internal readonly List<string> Warnings = new List<string>();
     string current;
     long began, trigger;
-    long bytes;
+    readonly string root;
+    readonly object gate=new object();
+    Clip wanted;
+    bool running,disposed,started,draining;
+    long bytes,tick,peak;
+    internal long Reserved {get{lock(gate)return bytes;}}
+    internal long Peak {get{lock(gate)return peak;}}
+    internal bool Loading {get{lock(gate)return running;}}
+    internal string[] Names {get{return new List<string>(clips.Keys).ToArray();}}
+    internal int Duration(string name,int otherwise){
+        Clip c;
+        lock(gate)return clips.TryGetValue(name,out c)&&!c.failed?c.duration:otherwise;
+    }
+    static int EventLimit(string name){
+        if(name=="done")return 2000;
+        if(name=="entry"||name=="tap_rapid"||name=="tap_wake")return 1200;
+        if(name=="land")return 667;
+        return name.StartsWith("tap_",StringComparison.Ordinal)?1000:0;
+    }
+    internal bool InEvent(string name,long id,long now,long at,int otherwise){
+        if(at<0||now<at)return false;
+        lock(gate){
+            Clip c;
+            return now-at<(clips.TryGetValue(name,out c)&&!c.failed&&c.window>0?c.window:otherwise);
+        }
+    }
+    internal static string Location(string local,string beside,string development){
+        if(!String.IsNullOrEmpty(development)){
+            if(!Regex.IsMatch(development,@"^[a-zA-Z]:[\\/]"))return null;
+            return development;
+        }
+        var path=Path.Combine(local,"SilverBell","animations","v1");
+        return File.Exists(Path.Combine(path,"manifest.json"))?path:Path.Combine(beside,"animations");
+    }
     const int MaxMemory = 192 * 1024 * 1024;
-    internal int Count { get { return clips.Count; } }
+    internal int Count { get { lock(gate){int n=0;foreach(var c in clips.Values)if(!c.failed)n++;return n;} } }
     internal int Pose(string action, int defaultPose) {
         int index;
         return fallback.TryGetValue(action, out index) ? index : defaultPose;
     }
     internal FramePlayer(string root) {
         try {
+            this.root=root=Path.GetFullPath(root);
             string path = Path.Combine(root, "manifest.json");
             if (!File.Exists(path)) return;
-            if (new FileInfo(path).Length > 256 * 1024 || Linked(root) || Linked(path))
-                throw new InvalidDataException("manifest size or link");
+            var manifest=ReadAsset(root,"manifest.json",262144);
             var parser = new JavaScriptSerializer { MaxJsonLength=262144, RecursionLimit=12 };
-            var doc = parser.DeserializeObject(File.ReadAllText(path)) as Dictionary<string,object>;
+            var doc = parser.DeserializeObject(new System.Text.UTF8Encoding(false,true).GetString(manifest).TrimStart('\ufeff')) as Dictionary<string,object>;
             if (doc == null || !doc.ContainsKey("version") || !object.Equals(doc["version"],1) ||
                 !doc.ContainsKey("clips")) throw new InvalidDataException("version");
             var entries = doc["clips"] as Dictionary<string,object>;
@@ -73,7 +117,24 @@ internal sealed class FramePlayer : IDisposable {
                             throw new InvalidDataException("frame fields");
                         frames[i]=new Frame {file=row["file"] as string,ms=(int)row["ms"]};
                     }
-                    LoadClip(root,pair.Key,repeat,frames);
+                    var clip=new Clip{loop=repeat,rows=frames};
+                    foreach(var f in frames){
+                        if(f.ms<1||f.ms>60000||!ValidName(f.file))throw new InvalidDataException("duration or PNG path");
+                        clip.duration+=f.ms;clip.ends.Add(clip.duration);
+                    }
+                    int limit=EventLimit(pair.Key);
+                    if(!repeat&&limit>0){
+                        if(fields.TryGetValue("startMs",out value)){
+                            if(!(value is int)||(int)value<0||(int)value>=clip.duration)throw new InvalidDataException("startMs");
+                            clip.offset=(int)value;
+                        }
+                        if(fields.TryGetValue("playMs",out value)){
+                            if(!(value is int)||(int)value<1||(int)value>limit)throw new InvalidDataException("playMs");
+                            limit=(int)value;
+                        }
+                        clip.window=Math.Min(limit,clip.duration-clip.offset);
+                    }
+                    clips.Add(pair.Key,clip);
                 } catch (Exception ex) { Warnings.Add(pair.Key + ": " + ex.Message); }
             }
         } catch (Exception ex) { Warnings.Add("manifest: " + ex.Message); }
@@ -108,22 +169,61 @@ internal sealed class FramePlayer : IDisposable {
         }
         throw new InvalidDataException("incomplete PNG");
     }
-    static Bitmap Decode(string root,string name,long remaining) {
+    internal static void CheckRoot(string dir){
+        for(var d=new DirectoryInfo(dir);d!=null;d=d.Parent)
+            try{if(Linked(d.FullName))throw new InvalidDataException("linked pack root");}
+            catch(DirectoryNotFoundException){}catch(FileNotFoundException){}
+    }
+    static bool ValidName(string name) {
         if (name == null || name.Length>128 || !Regex.IsMatch(name,@"\A(?:[a-zA-Z0-9_-]+/)*[a-zA-Z0-9_-]+\.png\z"))
-            throw new InvalidDataException("relative PNG path");
+            return false;
+        return true;
+    }
+    internal IEnumerable<string> Files(){
+        var seen=new HashSet<string>(StringComparer.Ordinal);
+        foreach(var clip in clips.Values)foreach(var row in clip.rows)
+            if(seen.Add(row.file))yield return row.file;
+    }
+    [StructLayout(LayoutKind.Sequential)]
+    struct Info {
+        public uint attributes;
+        public System.Runtime.InteropServices.ComTypes.FILETIME created,accessed,written;
+        public uint volume,high,low,links,indexHigh,indexLow;
+    }
+    [DllImport("kernel32.dll",SetLastError=true)]
+    static extern bool GetFileInformationByHandle(Microsoft.Win32.SafeHandles.SafeFileHandle handle,out Info info);
+    internal static byte[] ReadAsset(string root,string name,int limit){
+        if(name!="manifest.json"&&!ValidName(name))throw new InvalidDataException("asset name");
+        CheckRoot(root);
         string path=root;
         foreach (var part in name.Split('/')) {
+            if(Regex.IsMatch(part,@"\A(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\.|$)",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant))
+                throw new InvalidDataException("device path");
             path=Path.Combine(path,part);
             if (Linked(path)) throw new InvalidDataException("linked path");
         }
-        if (new FileInfo(path).Length>8388608) throw new InvalidDataException("file too large");
-        var data=File.ReadAllBytes(path);
+        byte[] data;
+        using(var stream=File.OpenRead(path))
+        using(var input=new BinaryReader(stream)){
+            Info info;
+            if(!GetFileInformationByHandle(stream.SafeFileHandle,out info)||info.links!=1)
+                throw new InvalidDataException("linked or unreadable file");
+            long length=input.BaseStream.Length;
+            if(length>limit)throw new InvalidDataException("file too large");
+            data=input.ReadBytes((int)length);
+            if(data.Length!=length)throw new InvalidDataException("incomplete PNG");
+        }
+        return data;
+    }
+    static Bitmap Decode(string root,string name,Action<int,int> reserve) {
+        var data=ReadAsset(root,name,8388608);
         if (data.Length<57 || Number(data,0)!=unchecked((int)0x89504e47) || Number(data,4)!=0x0d0a1a0a ||
             Number(data,8)!=13 || Number(data,12)!=0x49484452 || data[24]!=8 || data[25]!=6 ||
             Number(data,data.Length-8)!=0x49454e44) throw new InvalidDataException("expected RGBA8 PNG");
         CheckChunks(data);
         int w=Number(data,16),h=Number(data,20);
-        if (w<1 || h<1 || w>2048 || h>2048 || 4L*w*h>remaining) throw new InvalidDataException("size or memory budget");
+        if (w<1 || h<1 || w>2048 || h>2048) throw new InvalidDataException("size or memory budget");
+        reserve(w,h);
         using (var stream=new MemoryStream(data,false))
         using (var source=Image.FromStream(stream,false,true)) {
             if (source.Width!=w || source.Height!=h || source.RawFormat.Guid!=ImageFormat.Png.Guid)
@@ -149,34 +249,181 @@ internal sealed class FramePlayer : IDisposable {
             } catch {copy.Dispose();throw;}
         }
     }
-    void LoadClip(string root,string name,bool repeat,Frame[] frames) {
-        var clip=new Clip {loop=repeat};
-        long cost=0;
-        try {
-            foreach(var f in frames) {
-                if(f==null||f.ms<1||f.ms>60000)throw new InvalidDataException("duration");
-                var b=Decode(root,f.file,MaxMemory-bytes-cost);
-                clip.images.Add(b);
-                if(b.Size!=clip.images[0].Size)throw new InvalidDataException("inconsistent canvas");
-                cost+=4L*b.Width*b.Height;
-                clip.duration+=f.ms;
-                clip.ends.Add(clip.duration);
+    // One producer per player. Never hold gate across file IO, PNG decode or eviction.
+    // Sample borrows a bitmap until the next UI request. Only the UI thread draws it.
+    void Reserve(Clip target,long cost){
+        if(cost>MaxMemory)throw new InvalidDataException("clip exceeds 192 MiB");
+        for(;;){
+            Clip victim=null;
+            lock(gate){
+                if(disposed||wanted!=target)throw new OperationCanceledException();
+                if(bytes+cost<=MaxMemory){
+                    target.cost=cost;bytes+=cost;peak=Math.Max(peak,bytes);return;
+                }
+                foreach(var c in clips.Values)
+                    if(c.ready&&(victim==null||c.touched<victim.touched))victim=c;
+                if(victim==null)throw new InvalidDataException("cache reservation");
+                victim.ready=false;
             }
-            clips.Add(name,clip);bytes+=cost;
-        } catch {clip.Dispose();throw;}
-    }
-    // A new event can restart the same action. Sampling is independent of timer frequency.
-    internal Bitmap Sample(string action,long now,long eventId) {
-        if(action!=current || eventId!=trigger || now<began) {
-            current=action;trigger=eventId;began=now;
+            Release(victim);
         }
-        Clip clip;
-        if(!clips.TryGetValue(action,out clip))return null;
-        long elapsed=now-began;
-        if(clip.loop)elapsed%=clip.duration;
-        else if(elapsed>=clip.duration)return null;
-        int i=clip.ends.BinarySearch((int)elapsed+1);
-        return clip.images[i<0?~i:i];
     }
-    public void Dispose(){foreach(var c in clips.Values)c.Dispose();clips.Clear();fallback.Clear();}
+    void Release(Clip c){
+        lock(gate)c.poster=null;
+        c.Dispose();
+        lock(gate){bytes-=c.cost;c.cost=0;}
+    }
+    void Load(Clip clip){
+        int width=0,height=0;
+        Action<int,int> reserve=(w,h)=>{
+            if(width==0){
+                Reserve(clip,4L*w*h*clip.rows.Length);
+                width=w;height=h;
+            }else if(w!=width||h!=height)throw new InvalidDataException("inconsistent canvas");
+        };
+        var keys=new Dictionary<string,int>();
+        var files=new List<string>();
+        foreach(var row in clip.rows)if(!keys.ContainsKey(row.file)){
+            keys.Add(row.file,files.Count);files.Add(row.file);
+        }
+        // Reserve the whole canvas set before further workers can allocate pixels.
+        // Decode the selected event pose first, using the same allocation as the full clip.
+        int index=clip.ends.FindIndex(end=>end>clip.offset);
+        int first=keys[clip.rows[index].file];
+        string initial=files[first];files[first]=files[0];files[0]=initial;
+        keys[files[first]]=first;keys[initial]=0;
+        clip.slots=Array.ConvertAll(clip.rows,row=>keys[row.file]);
+        clip.owned=new Bitmap[files.Count];
+        clip.owned[0]=Decode(root,files[0],reserve);
+        lock(gate)clip.poster=clip.owned[0];
+        var options=new ParallelOptions { MaxDegreeOfParallelism=Math.Min(4,Math.Max(1,Environment.ProcessorCount/3)) };
+        Parallel.For(1,files.Count,options,(i,loop)=>{
+            lock(gate)if(disposed||wanted!=clip){loop.Stop();return;}
+            Volatile.Write(ref clip.owned[i],Decode(root,files[i],reserve));
+        });
+        if(Array.IndexOf(clip.owned,null)>=0)throw new OperationCanceledException();
+        foreach(var row in clip.rows)clip.images.Add(clip.owned[keys[row.file]]);
+    }
+    void Pump(object unused){
+        for(;;){
+            Clip c,retired=null;
+            lock(gate){
+                c=wanted;
+                if(draining&&!disposed){
+                    foreach(var item in clips.Values)if(item.ready){
+                        retired=item;item.ready=false;break;
+                    }
+                    if(retired==null)draining=false;
+                }
+                if(retired==null&&(disposed||c==null||c.ready||c.failed)){
+                    running=false;Monitor.PulseAll(gate);return;
+                }
+            }
+            if(retired!=null){Release(retired);continue;}
+            try{
+                Load(c);
+                lock(gate){
+                    if(!disposed&&wanted==c){
+                        c.touched=++tick;c.ready=true;Monitor.PulseAll(gate);continue;
+                    }
+                }
+            }catch(OperationCanceledException){}
+            catch(Exception ex){
+                lock(gate){
+                    c.failed=true;
+                    Warnings.Add(c.rows[0].file+": "+ex.GetBaseException().Message);
+                }
+            }
+            Release(c);
+        }
+    }
+    Clip Request(string name){
+        Clip c;
+        clips.TryGetValue(name,out c);
+        draining=false;wanted=c;
+        if(c==null||c.failed)return null;
+        if(c.ready)c.touched=++tick;
+        else if(!running){running=true;ThreadPool.QueueUserWorkItem(Pump);}
+        return c;
+    }
+    internal void Prefetch(string name){
+        lock(gate)if(!disposed)Request(name);
+    }
+    // A pending bitmap cannot escape this lock: cancellation may retire it immediately.
+    // Ready clips keep the existing UI-thread borrowing contract.
+    internal bool Paint(string name,long now,long id,long at,Action<Bitmap> draw){
+        Bitmap b;
+        lock(gate){
+            b=Sample(name,now,id);
+            Clip c=wanted;
+            if(c!=null&&!c.failed&&!disposed){
+                if(!c.ready){
+                    if(c.poster==null)return false;
+                    var early=c.poster;
+                    if(at>=0&&now>=at&&now-at<c.window){
+                        int index=c.ends.BinarySearch(c.offset+(int)(now-at)+1);
+                        int slot=c.slots[index<0?~index:index];
+                        early=Volatile.Read(ref c.owned[slot])??early;
+                    }
+                    draw(early);return true;
+                }
+                if(at>=0&&c.window>0&&now>=at){
+                    long elapsed=now-at;
+                    if(elapsed>=c.window)b=null;
+                    else{
+                        int i=c.ends.BinarySearch(c.offset+(int)elapsed+1);
+                        b=c.images[i<0?~i:i];
+                    }
+                }
+            }
+        }
+        draw(b);return true;
+    }
+    internal void Cancel(){
+        lock(gate){
+            wanted=null;current=null;started=false;
+            if(disposed||bytes==0)return;
+            draining=true;
+            if(!running){running=true;ThreadPool.QueueUserWorkItem(Pump);}
+        }
+    }
+    // Blocking callers are limited to the importer, offline tests and explicit preview.
+    internal bool Prepare(string name){
+        lock(gate){
+            if(disposed)return false;
+            var clip=Request(name);
+            while(!disposed&&clip!=null&&wanted==clip&&!clip.ready&&!clip.failed&&running)
+                Monitor.Wait(gate);
+            return !disposed&&clip!=null&&clip.ready;
+        }
+    }
+    internal void ValidateAll(){
+        foreach(string name in Names)Prepare(name);
+    }
+    internal Bitmap Sample(string action,long now,long eventId){
+        lock(gate){
+            if(disposed)return null;
+            if(action!=current||eventId!=trigger||now<began){
+                current=action;trigger=eventId;started=false;
+            }
+            var clip=Request(action);
+            if(clip==null||!clip.ready){started=false;return null;}
+            if(!started){began=now;started=true;}
+            long elapsed=now-began;
+            if(clip.loop)elapsed%=clip.duration;
+            else if(elapsed>=clip.duration)return null;
+            int i=clip.ends.BinarySearch((int)elapsed+1);
+            return clip.images[i<0?~i:i];
+        }
+    }
+    public void Dispose(){
+        var owned=new List<Clip>();
+        lock(gate){
+            if(disposed)return;
+            disposed=true;wanted=null;
+            foreach(var c in clips.Values)if(c.ready){c.ready=false;owned.Add(c);}
+            Monitor.PulseAll(gate);
+        }
+        foreach(var c in owned)Release(c);
+    }
 }

@@ -1,11 +1,11 @@
-﻿using System;
+using System;
 using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
 partial class Dragon{
  [DllImport("user32.dll")]static extern bool SetWindowPos(IntPtr h,IntPtr z,int x,int y,int w,int height,uint flags);
- bool away,unread,manualMovie;
+ bool away,unread;
  Rectangle movieScreen;
  Point returnPoint;
  bool parked;
