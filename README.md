@@ -6,15 +6,15 @@
 
 <p>
   <img src="docs/thinking-201.gif" width="25%" alt="银铃托着脸思考，头顶冒出问号">
-  <img src="docs/work-201.gif" width="25%" alt="执行任务时，银铃在笔记本电脑上敲键盘">
+  <img src="docs/typing-p5b.gif" width="25%" alt="执行任务时，银铃双手交替敲笔记本键盘">
   <img src="docs/tap-horn-201.gif" width="25%" alt="碰龙角冒出爱心，戳脸颊笑眯了眼">
 </p>
 
-等 Codex 回复时，试试碰一下她的龙角。
+她用两只手敲键盘。等回复时，试试碰一下她的龙角。
 
-**[下载 Windows 版](https://github.com/JJDBT/SilverBell/releases/download/v2.0.1/SilverBell-2.0.1-windows-x64.exe) · [下载 macOS 版](https://github.com/JJDBT/SilverBell/releases/download/v2.0.1/SilverBell-2.0.1-macOS-universal.zip)**
+**[下载 Windows 版](https://github.com/JJDBT/SilverBell/releases/download/v2.0.2/SilverBell-2.0.2-windows-x64.exe) · [下载 macOS 版](https://github.com/JJDBT/SilverBell/releases/download/v2.0.2/SilverBell-2.0.2-macOS-universal.zip)**
 
-[v2.0.1](https://github.com/JJDBT/SilverBell/releases/tag/v2.0.1) · [用法](DETAILS.md) · [测试](PROGRESS.md) · [原画 -洛洛i-](NOTICE.md)
+[v2.0.2](https://github.com/JJDBT/SilverBell/releases/tag/v2.0.2) · [用法](DETAILS.md) · [测试](PROGRESS.md) · [原画 -洛洛i-](NOTICE.md)
 
 </div>
 
@@ -28,22 +28,22 @@
 
 | 平台 | 安装包 | 第一次打开 |
 | --- | --- | --- |
-| Windows 10 / 11 x64 | [下载安装向导](https://github.com/JJDBT/SilverBell/releases/download/v2.0.1/SilverBell-2.0.1-windows-x64.exe) | 打开 Codex，再运行向导，确认安装并启用。以后随 Codex 窗口出现。[更新和卸载](INSTALL.md) |
-| Apple Silicon · macOS 13 及以上 | [下载 Mac ZIP](https://github.com/JJDBT/SilverBell/releases/download/v2.0.1/SilverBell-2.0.1-macOS-universal.zip) | 解压，进入 `plugins/silverbell-mac`，将 **SilverBell.app** 拖到「应用程序」。打开 Codex 后手动启动银铃。[Mac 指南](macOS/README.md) |
+| Windows 10 / 11 x64 | [下载安装向导](https://github.com/JJDBT/SilverBell/releases/download/v2.0.2/SilverBell-2.0.2-windows-x64.exe) | 打开 Codex，再运行向导，确认安装并启用。以后随 Codex 窗口出现。[更新和卸载](INSTALL.md) |
+| Apple Silicon · macOS 13 及以上 | [下载 Mac ZIP](https://github.com/JJDBT/SilverBell/releases/download/v2.0.2/SilverBell-2.0.2-macOS-universal.zip) | 解压，进入 `plugins/silverbell-mac`，将 **SilverBell.app** 拖到「应用程序」。打开 Codex 后手动启动银铃。[Mac 指南](macOS/README.md) |
 
-两端都需要 Codex 桌面版。安装包已包含 **23 个动作**，无需另装美术包。上方 GIF 节选自 2.0.1 的动作帧，碰角和点脸是两次独立互动。
+两端都需要 Codex 桌面版。安装包已包含 **23 个动作**，无需另装美术包。上方 GIF 节选自 2.0.2 的动作帧，碰角和点脸是两次独立互动。
 
-Windows 安装器未签名。Mac 应用使用本地临时签名，未经 Apple 公证，系统可能阻止打开。请核对 [SHA-256 清单](https://github.com/JJDBT/SilverBell/releases/download/v2.0.1/SHA256SUMS.txt)，保留系统防护。Mac 为通用二进制，使用目标为 Apple Silicon。未验证 Intel Mac 的 Codex 联动。
+Windows 安装器未签名。Mac 应用使用本地临时签名，未经 Apple 公证，系统可能阻止打开。请核对 [SHA-256 清单](https://github.com/JJDBT/SilverBell/releases/download/v2.0.2/SHA256SUMS.txt)，保留系统防护。Mac 为通用二进制，使用目标为 Apple Silicon。未验证 Intel Mac 的 Codex 联动。
 
 ## 试试这几个动作
 
 | 工作中 | 摸头 | 陪伴手账 |
 | :---: | :---: | :---: |
-| <img src="docs/work-201.png" width="166" alt="键盘动作和底栏"> | <img src="docs/tap-201.png" width="166" alt="摸头闭眼笑"> | <img src="docs/journal-201.png" width="214" alt="Windows 手账、信件与便签"> |
+| <img src="docs/typing-p5b.png" width="166" alt="键盘动作和底栏"> | <img src="docs/tap-201.png" width="166" alt="摸头闭眼笑"> | <img src="docs/journal-201.png" width="214" alt="Windows 手账、信件与便签"> |
 
-图为 Windows 2.0.1 程序预览与隔离测试画面，数字和便签是示例。Mac 界面和手账布局有所不同。
+打字图来自 Windows 2.0.2 安装包，摸头和手账沿用 2.0.1 的测试画面。数字和便签是示例。Mac 界面和手账布局有所不同。
 
-- **摸摸她**。点额头、角、耳朵、脸或手。按住约半秒再松开，或在同一处快速点三次。工作时还能碰电脑。
+- **摸摸她**。点额头、角、耳朵、脸或手。按住约半秒再松开，或在同一处快速点三次。工作时点一下电脑，她会用双手再敲几下。
 - **换个位置**。把她拖离窗口自由摆放，拖回左右边缘重新吸附。右键可在 75% 至 130% 之间选五档大小。
 - **专心一会儿**。右键收起，点击铃铛恢复。Windows 的铃铛在输入框附近，Mac 在窗口边缘。收起时仍跟踪任务。
 
@@ -67,6 +67,6 @@ Windows 安装器未签名。Mac 应用使用本地临时签名，未经 Apple �
 ## 开发与致谢
 
 - [从源码构建、验证和回退](RELEASE.md) · [动画格式](ANIMATION.md) · [Mac 实机测试清单](macOS/TESTING.md)
-- [更新说明](RELEASE_NOTES-2.0.1.md) · [旧版本](https://github.com/JJDBT/SilverBell/releases)
+- [更新说明](RELEASE_NOTES-2.0.2.md) · [旧版本](https://github.com/JJDBT/SilverBell/releases)
 - 感谢 [@18103735510](https://github.com/18103735510) 在 [Issue #1](https://github.com/JJDBT/SilverBell/issues/1) 贡献 Swift / AppKit 移植。
 - 原画为 B 站作者 [「-洛洛i-」的《gpt娘》图集](https://www.bilibili.com/opus/1267049901094600705)。角色图和衍生动画限本项目非商业分发，保留原作者署名。代码使用 [MIT 许可](LICENSE)，美术单独见 [素材说明](NOTICE.md)。

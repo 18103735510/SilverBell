@@ -56,7 +56,7 @@ try{
   python tools/runtime-pack.py $Animations $frames
   if($LASTEXITCODE){throw 'Release animation digest mismatch'}
   $assets=@(Get-ChildItem -LiteralPath $frames -File -Recurse)
-  if($assets.Count -ne 1003){throw 'Unexpected runtime pack'}
+  if($assets.Count -ne 995){throw 'Unexpected runtime pack'}
   $bundle=@($bundle)+$assets
   # The compiler response file avoids the command-line length limit.
   $rows=foreach($item in $assets){
@@ -86,7 +86,7 @@ try{
   if($LASTEXITCODE){throw 'Extracted animations mismatch'}
   & .\tools\Test-Animation.ps1 -Pack "$bin\animations"
   if($env:GITHUB_ACTIONS -eq 'true'){
-   $env:SILVERBELL_ANIMATIONS="$bin\animations"
+   $env:SILVERBELL_ANIMATIONS=$null
    $env:CODEX_HOME=Join-Path $work 'empty-profile'
    $preview=Start-Process -FilePath "$bin\DragonDock.exe" -ArgumentList '--preview' -WorkingDirectory $work -WindowStyle Hidden -PassThru
    if(!$preview.WaitForExit(30000) -or $preview.ExitCode -ne 0 -or !(Test-Path "$work\preview.png")){throw 'Packaged Windows preview failed'}

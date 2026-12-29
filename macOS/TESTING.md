@@ -1,8 +1,8 @@
 # 帮忙试一下银铃 Mac 版
 
-需要 Apple M 系列芯片、macOS 13 或更新版本和 Codex 桌面版。用自己的 Mac 操作即可。不需要提供账号、密码、完整日志或远程控制权限。
+需要 Apple M 系列芯片、macOS 13 或更新版本和 Codex 桌面版。运行任务时确认双手都在键盘上，点击电脑时不能跳回旧姿势。用自己的 Mac 操作即可。不需要提供账号、密码、完整日志或远程控制权限。
 
-[下载 SilverBell 2.0.1](https://github.com/JJDBT/SilverBell/releases/tag/v2.0.1) · [安装、校验与卸载](https://github.com/JJDBT/SilverBell/blob/v2.0.1/macOS/README.md)
+[下载 SilverBell 2.0.2](https://github.com/JJDBT/SilverBell/releases/tag/v2.0.2) · [安装、校验与卸载](https://github.com/JJDBT/SilverBell/blob/v2.0.2/macOS/README.md)
 
 ## 大约五分钟
 

@@ -1,4 +1,4 @@
-# SilverBell 2.0.1 构建与发布
+# SilverBell 2.0.2 构建与发布
 
 ## 版本和素材
 
@@ -7,12 +7,12 @@ Windows 使用系统 .NET Framework 4.8、WinForms 和 Windows PowerShell 5.1。
 从仓库根目录获取固定的 23 动作版本。只需要静态开发包时可以跳过这一段。运行素材单独存放，源码 ZIP 不含动画包。
 
 ```sh
-git clone --depth 1 --single-branch --branch art/core-23-r1 https://github.com/JJDBT/SilverBell.git runtime
+git clone --depth 1 --single-branch --branch art/core-23-r2 https://github.com/JJDBT/SilverBell.git runtime
 git -C runtime rev-parse HEAD
 python3 tools/runtime-pack.py runtime/animations
 ```
 
-Windows 上可将 python3 换成 python。核对提交 `fb70edc1747ab05095ccd1016dabe78760731e5d`。两个平台都只提取清单和引用的 PNG，并按相对路径与逐文件 SHA-256 复核整个包。不要把工坊和个人素材放入构建输入。
+Windows 上可将 python3 换成 python。核对提交 `3c7aac170ac409709d01581067bbf4c23b55a46d`。R2 清单含 994 张 PNG，其中 136 张键盘图由两种动作共用。两个平台都只提取清单和引用的 PNG，并按相对路径与逐文件 SHA-256 复核整个包。不要把工坊和个人素材放入构建输入。
 
 ## Windows
 
@@ -39,6 +39,6 @@ SILVERBELL_UNIVERSAL=1 SILVERBELL_PACK="$PWD/runtime/animations" bash macOS/pack
 
 - 版本来源为 source/Release.cs、两个插件清单及 macOS/Info.plist。应用标识保持不变。新版本还需递增 CFBundleVersion。
 - [原生检查](.github/workflows/macos.yml) 在 release 分支和拉取请求上运行，Windows 与 Mac 各产出一个包。截图是独立测试产物。
-- v2.0.1 的 [发布工作流](.github/workflows/publish.yml) 仅在维护者推送该标签时运行。要求标签与 main 指向同一提交，且 release/v2.0.1 在该提交有成功构建。复用原始产物，不会二次编译。
+- v2.0.2 的 [发布工作流](.github/workflows/publish.yml) 仅在维护者推送该标签时运行。要求标签与 main 指向同一提交，且 release/v2.0.2 在该提交有成功构建。复用原始产物，不会二次编译。
 - 草稿只附 Windows EXE、Mac ZIP 和 SHA256SUMS.txt。校验 GitHub 回报的三份附件摘要后才公开。若草稿验证失败，保留草稿排查原因，不重写已发布标签。
 - 为下一版本更新版本号、标签限制和发行说明。旧包保留在原有 Releases。升级与回退见 [Windows](INSTALL.md) 和 [macOS](macOS/README.md)。

@@ -7,8 +7,8 @@
 ## 第一次安装
 
 1. 先打开 Codex 桌面版，登录并确认能正常进入一个对话。
-2. 从 [v2.0.1 发布页](https://github.com/JJDBT/SilverBell/releases/tag/v2.0.1) 下载 **SilverBell-2.0.1-windows-x64.exe** 和 SHA256SUMS.txt。源码包不能直接安装。完整包约 300 MiB，安装时需要写入本地插件源和缓存，请预留至少 1 GiB 可用空间，升级还需保留旧版备份。
-3. 在下载目录打开 PowerShell，执行 `Get-FileHash .\SilverBell-2.0.1-windows-x64.exe -Algorithm SHA256`。确认与清单中同名文件的摘要一致。
+2. 从 [v2.0.2 发布页](https://github.com/JJDBT/SilverBell/releases/tag/v2.0.2) 下载 **SilverBell-2.0.2-windows-x64.exe** 和 SHA256SUMS.txt。源码包不能直接安装。完整包约 276 MiB，安装时需要写入本地插件源和缓存，请预留至少 1 GiB 可用空间，升级还需保留旧版备份。
+3. 在下载目录打开 PowerShell，执行 `Get-FileHash .\SilverBell-2.0.2-windows-x64.exe -Algorithm SHA256`。确认与清单中同名文件的摘要一致。
 4. 双击向导，阅读说明后点「确认安装并启用」。向导调用桌面版自带的 CLI 注册本地插件，并为当前用户启用登录时运行的窗口监听器。首次写入动画文件可能需要一会儿。
 5. 保持 Codex 打开。在本地对话中检查桌宠是否出现，右键调整大小。以后照常打开 Codex。关闭最后一个窗口后桌宠退出，监听器等待下一次启动。
 
@@ -32,8 +32,8 @@
 ## 保留数据与回退
 
 - 手账、偏好和便签位于 `%LOCALAPPDATA%\DragonDock`。升级前可以退出桌宠并备份整个目录。任何版本都不应直接替换 Codex 的插件缓存。
-- 如果之前装过本地动画，`%LOCALAPPDATA%\SilverBell\animations\v1` 仍优先。要看内置的 23 个动作，可在完全退出银铃后，将 v1 改为未使用的备份名再启动。恢复原名即可切回。不要覆盖旧文件。
-- 回退应用时先用本版向导关闭自启，退出银铃，在 Codex 插件管理中移除新版和向导创建的 silverbell-local 源，再使用留存的上一版向导或 [旧版安装包](https://github.com/JJDBT/SilverBell/releases/tag/v1.5.4)。不要删除自定义开发目录。若旧版无法读取新版数据，保留当前副本并恢复升级前的备份。旧版本回退未覆盖所有系统组合。
+- 2.0.2 完整包默认使用内置双手版，个人动作包会保留在 %LOCALAPPDATA% 下。要切回自定义美术，可显式指定 SILVERBELL_ANIMATIONS 目录，详见 [动画说明](ANIMATION.md)。
+- 回退应用时先用本版向导关闭自启，退出银铃，在 Codex 插件管理中移除新版和向导创建的 silverbell-local 源，再使用留存的上一版向导或 [旧版安装包](https://github.com/JJDBT/SilverBell/releases/tag/v2.0.1)。不要删除自定义开发目录。若旧版无法读取新版数据，保留当前副本并恢复升级前的备份。旧版本回退未覆盖所有系统组合。
 
 ## 反馈
 

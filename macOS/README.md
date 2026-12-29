@@ -1,11 +1,11 @@
-# 银铃 SilverBell · macOS 2.0.1 · Apple Silicon
+# 银铃 SilverBell · macOS 2.0.2 · Apple Silicon
 
 由 [@18103735510](https://github.com/18103735510) 在 [Issue #1](https://github.com/JJDBT/SilverBell/issues/1) 贡献，基于 Windows 1.5.4 的素材和台词，采用 Swift、AppKit 和系统 SQLite。
 
 ## 安装到 Apple Silicon Mac
 
 1. 在「关于本机」确认芯片为 Apple M 系列。部署目标为 macOS 13 及以上。应用同时包含 arm64 和 x86_64。未验证 Intel Mac 的 Codex 联动。
-2. 下载 [SilverBell-2.0.1-macOS-universal.zip](https://github.com/JJDBT/SilverBell/releases/download/v2.0.1/SilverBell-2.0.1-macOS-universal.zip) 和同一发行页的 [SHA256SUMS.txt](https://github.com/JJDBT/SilverBell/releases/download/v2.0.1/SHA256SUMS.txt)。终端进入下载目录，执行 `shasum -a 256 SilverBell-2.0.1-macOS-universal.zip` 并与清单比对。
+2. 下载 [SilverBell-2.0.2-macOS-universal.zip](https://github.com/JJDBT/SilverBell/releases/download/v2.0.2/SilverBell-2.0.2-macOS-universal.zip) 和同一发行页的 [SHA256SUMS.txt](https://github.com/JJDBT/SilverBell/releases/download/v2.0.2/SHA256SUMS.txt)。终端进入下载目录，执行 `shasum -a 256 SilverBell-2.0.2-macOS-universal.zip` 并与清单比对。
 3. 解压后进入 **plugins → silverbell-mac**，把 **SilverBell.app** 拖到「应用程序」。打开 Codex 桌面版和一条本地对话，手动启动银铃。应用内含 23 个动作。选择使用本地插件时，请保留完整的解压目录作为插件源。
 4. 应用使用临时签名，未经 Apple 公证。系统可能阻止启动。请保留系统防护，必要时从源码构建。请勿直接修改签名应用内的资源。
 
@@ -26,7 +26,7 @@
 - 银铃仅连接单个可确认的窗口和唯一去重后的本地会话。多窗口、账号路由冲突或无法确认时显示未知。日志初次只读末尾 4 MiB，超大记录可能造成状态暂缺。
 - 输出速度按最近 60 秒内最多五段请求的输出 token 数和耗时估算，包括推理和请求等待，尽量排除工具耗时。无有效样本、最近样本已超过 60 秒或任务中止时显示横线。与 Windows 版的流式计时口径不同。
 - 偏好、手账和便签使用本机 UserDefaults，域为 `local.silverbell.companion`。未修改 Codex 客户端、未注册开机启动、未自动安装插件，无需屏幕录制或辅助功能授权。
-- 按需解码完整透明 PNG，支持动作中断与静态回退。外置目录 ~/Library/Application Support/SilverBell/animations/v1 中存在清单时，优先使用外置动画。Mac 版没有模型定制台词、好感度来信和后台登录监听器。
+- 按需解码完整透明 PNG，支持动作中断与静态回退。执行和戳电脑都使用双手动作。完整包默认优先使用内置素材，并保留个人动画目录。开发时可用 SILVERBELL_ANIMATIONS 指定其他绝对路径。Mac 版没有模型定制台词、好感度来信和后台登录监听器。
 - 代码与美术的许可范围分别见 LICENSE 与 NOTICE.md。感谢原画作者「-洛洛i-」。
 
 ## 构建和验证

@@ -156,7 +156,12 @@ class FramePlayerTests {
             Expect(FramePlayer.Location(root,root,null)==Path.Combine(root,"animations"),"no pack");
             Directory.CreateDirectory(side);
             File.WriteAllText(Path.Combine(side,"manifest.json"),src);
-            Expect(FramePlayer.Location(root,root,null)==side,"private precedence");
+            Expect(FramePlayer.Location(root,root,null)==side,"user artwork if no packaged manifest");
+            var builtin=Path.Combine(root,"animations");
+            Directory.CreateDirectory(builtin);
+            File.WriteAllText(Path.Combine(builtin,"manifest.json"),src);
+            Expect(FramePlayer.Location(root,root,null)==builtin,"release overrides stale user art");
+            Expect(File.ReadAllText(Path.Combine(side,"manifest.json"))==src,"user art untouched");
             Expect(FramePlayer.Location(root,root,root)==root&&FramePlayer.Location(root,root,"../test")==null,"test override");
             var window=src.Replace("\"loop\":false","\"loop\":false,\"startMs\":60,\"playMs\":10");
             File.WriteAllText(path,window);

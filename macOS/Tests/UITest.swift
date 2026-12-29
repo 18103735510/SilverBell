@@ -146,9 +146,19 @@ struct UITest {
                     precondition(runtime.sample(name, trigger: 2, ms: ms + 1, fallback: -1).0 === first)
                 }
             }
-            precondition(frameCount == 1317)
+            let work = clips["work"]!["frames"] as! [Object]
+            let tap = clips["tap_laptop"]!["frames"] as! [Object]
+            precondition(frameCount == 1313 && work.count == 136 && tap.count == 23)
+            precondition(work.enumerated().allSatisfy { i, f in
+                (f["file"] as? String) == String(format: "typing/%04d.png", i)
+            })
+            precondition(tap.enumerated().allSatisfy { i, f in
+                (f["file"] as? String) == String(format: "typing/%04d.png", i + 85)
+            })
+            precondition(work.reduce(0) { $0 + ($1["ms"] as! Int) } == 4533)
+            precondition(tap.reduce(0) { $0 + ($1["ms"] as! Int) } == 750)
             runtime.cancel()
-            print("OK · all 23 bundled actions, 1317 frames, loop, stop and retrigger")
+            print("OK · all 23 bundled actions, 1313 frames, two-hand typing and laptop tap, loop, stop and retrigger")
         }
         let companion = Companion(home: root)
         companion.applicationDidFinishLaunching(Notification(name: NSApplication.didFinishLaunchingNotification))

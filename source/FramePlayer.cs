@@ -75,8 +75,11 @@ internal sealed class FramePlayer : IDisposable {
             if(!Regex.IsMatch(development,@"^[a-zA-Z]:[\\/]"))return null;
             return development;
         }
+        // A complete release cannot silently pick up a stale user pack.
+        var bundled=Path.Combine(beside,"animations");
+        if(File.Exists(Path.Combine(bundled,"manifest.json")))return bundled;
         var path=Path.Combine(local,"SilverBell","animations","v1");
-        return File.Exists(Path.Combine(path,"manifest.json"))?path:Path.Combine(beside,"animations");
+        return File.Exists(Path.Combine(path,"manifest.json"))?path:bundled;
     }
     const int MaxMemory = 192 * 1024 * 1024;
     internal int Count { get { lock(gate){int n=0;foreach(var c in clips.Values)if(!c.failed)n++;return n;} } }
