@@ -1,21 +1,39 @@
 <div align="center">
-<img src="docs/idle-201.png" alt="银铃的待机姿势" width="180">
 
 # 银铃 SilverBell
 
-**跟着 Codex 窗口走的银龙桌宠。** 她思考、敲键盘，也会在一轮任务结束时挥手。点开底栏可以查看上下文、额度和估算输出速度。
+**一只住在 Codex 窗口边的银龙。**
 
-[下载 2.0.1](https://github.com/JJDBT/SilverBell/releases/tag/v2.0.1) · [使用细节](DETAILS.md) · [测试记录](PROGRESS.md) · [美术署名](NOTICE.md)
+<p>
+  <img src="docs/thinking-201.gif" width="25%" alt="银铃托着脸思考，头顶冒出问号">
+  <img src="docs/work-201.gif" width="25%" alt="执行任务时，银铃在笔记本电脑上敲键盘">
+  <img src="docs/tap-horn-201.gif" width="25%" alt="碰龙角冒出爱心，戳脸颊笑眯了眼">
+</p>
+
+等 Codex 回复时，试试碰一下她的龙角。
+
+**[下载 Windows 版](https://github.com/JJDBT/SilverBell/releases/download/v2.0.1/SilverBell-2.0.1-windows-x64.exe) · [下载 macOS 版](https://github.com/JJDBT/SilverBell/releases/download/v2.0.1/SilverBell-2.0.1-macOS-universal.zip)**
+
+[v2.0.1](https://github.com/JJDBT/SilverBell/releases/tag/v2.0.1) · [用法](DETAILS.md) · [测试](PROGRESS.md) · [原画 -洛洛i-](NOTICE.md)
+
 </div>
 
-## 选你的系统
+## 写代码时，她能帮上什么忙？
+
+- **等一轮回复**。Codex 思考时，她头顶冒出问号。执行时，她敲键盘。一轮结束，她会挥手提醒你回去核对结果。开启提醒后，底栏会保留完成或中止提示。
+- **查剩余额度**。点一下底栏，查看上下文用量、5 小时和每周的剩余额度、重置时间与估算输出速度。缺少可靠数据的项目会显示横线。
+- **给明天留句话**。在 Windows 的「陪伴手账」里写下“先跑昨天失败的测试”。从第二天起，第一次回到空闲的 Codex 窗口时，银铃会提醒你一次。
+
+## 安装银铃
 
 | 平台 | 安装包 | 第一次打开 |
 | --- | --- | --- |
 | Windows 10 / 11 x64 | [下载安装向导](https://github.com/JJDBT/SilverBell/releases/download/v2.0.1/SilverBell-2.0.1-windows-x64.exe) | 打开 Codex，再运行向导，确认安装并启用。以后随 Codex 窗口出现。[更新和卸载](INSTALL.md) |
 | Apple Silicon · macOS 13 及以上 | [下载 Mac ZIP](https://github.com/JJDBT/SilverBell/releases/download/v2.0.1/SilverBell-2.0.1-macOS-universal.zip) | 解压，进入 `plugins/silverbell-mac`，将 **SilverBell.app** 拖到「应用程序」。打开 Codex 后手动启动银铃。[Mac 指南](macOS/README.md) |
 
-两端都需要 Codex 桌面版。每个安装包都含 23 个动作，无需另装美术包。Windows 安装器未签名。Mac 应用使用本地临时签名，未经 Apple 公证，系统可能阻止打开。请核对 [SHA-256 清单](https://github.com/JJDBT/SilverBell/releases/download/v2.0.1/SHA256SUMS.txt)，保留系统防护。Mac 为通用二进制，使用目标为 Apple Silicon。未验证 Intel Mac 的 Codex 联动。
+两端都需要 Codex 桌面版。安装包已包含 **23 个动作**，无需另装美术包。上方 GIF 节选自 2.0.1 的动作帧，碰角和点脸是两次独立互动。
+
+Windows 安装器未签名。Mac 应用使用本地临时签名，未经 Apple 公证，系统可能阻止打开。请核对 [SHA-256 清单](https://github.com/JJDBT/SilverBell/releases/download/v2.0.1/SHA256SUMS.txt)，保留系统防护。Mac 为通用二进制，使用目标为 Apple Silicon。未验证 Intel Mac 的 Codex 联动。
 
 ## 试试这几个动作
 
@@ -28,7 +46,6 @@
 - **摸摸她**。点额头、角、耳朵、脸或手。按住约半秒再松开，或在同一处快速点三次。工作时还能碰电脑。
 - **换个位置**。把她拖离窗口自由摆放，拖回左右边缘重新吸附。右键可在 75% 至 130% 之间选五档大小。
 - **专心一会儿**。右键收起，点击铃铛恢复。Windows 的铃铛在输入框附近，Mac 在窗口边缘。收起时仍跟踪任务。
-- **看看进度**。完成或中止后可在底栏看到提示。完成只表示一轮对话结束，结果请回到 Codex 核对。
 
 ## 两个平台能做什么
 
@@ -43,9 +60,9 @@
 
 ## 数据与边界
 
-银铃是独立的非官方项目。通过本机 Codex 路由、SQLite 和会话日志显示状态。只在能确认单个窗口和唯一的本地对话时关联。多窗口、远端会话、记录缺失或格式变化时可能显示未知或横线。速度由结算事件估算，两个平台的时间口径不同。
+银铃是独立的非官方项目。通过本机 Codex 路由、SQLite 和会话日志显示状态。只在能确认单个窗口和唯一的本地对话时关联。多窗口、远端会话、记录缺失或格式变化时可能显示未知或横线。速度按已结算的输出片段估算，两个平台的计时方式不同。生成过程中可能暂时没有读数。
 
-偏好与手账保存在本机。日常互动不会请求模型。Windows 的定制彩蛋仅在你确认后调用本机 Codex，会消耗模型额度。进度原文可能包含隐私，请在分享屏幕时关闭相关选项。详见 [使用与数据说明](DETAILS.md)。
+偏好与手账保存在本机。日常互动不会请求模型。Windows 的「定制彩蛋」仅在你确认生成时调用本机 Codex，会消耗模型额度。使用 Codex 记忆的选项默认关闭。进度原文可能包含隐私，请在分享屏幕时关闭相关选项。详见 [使用与数据说明](DETAILS.md)。
 
 ## 开发与致谢
 
