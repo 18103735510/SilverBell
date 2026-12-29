@@ -99,6 +99,6 @@ powershell.exe -NoProfile -File .\Test.ps1
 
 ## 给 macOS 维护者
 
-Swift 端已实现同一清单、动作名、时长和回退表，在 Apple Silicon 运行器上验证。优先用独立的 `~/Library/Application Support/SilverBell/animations/v1/manifest.json` 或开发进程的绝对目录变量 `SILVERBELL_ANIMATIONS`。无外置清单时才用应用内 Resources/animations，不改已签名的应用。以 monotonic uptime 取样，事件序号重触发，状态机独立管理提醒和拖动。使用完整帧、等比缩放和相同底部锚点，AppKit 坐标方向单独换算。不要在 UI 测试中读用户默认设置。
+Swift 与 Windows 共用动作清单、时间和回退表。开发进程可用 SILVERBELL_ANIMATIONS 指定绝对路径。默认先读应用内 Resources/animations，缺少内置清单时才查找 ~/Library/Application Support/SilverBell/animations/v1/manifest.json。不要修改已签名的应用。以 monotonic uptime 取样，事件序号重触发，状态机独立管理提醒和拖动。使用完整帧、等比缩放和相同底部锚点，AppKit 坐标方向单独换算。不要在 UI 测试中读用户默认设置。
 
 对齐用例：30/70 ms 两帧循环在 0、29、30、99、100 ms 应为 A、A、B、B、A；单次 100 ms 起应回退。覆盖重新点击、失效清单、越界路径、缺透明通道、混合画布和坏帧。Mac 原生构建与 AppKit 测试见 macOS/package.sh，实机复核见 [测试清单](macOS/TESTING.md)。

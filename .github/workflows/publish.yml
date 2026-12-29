@@ -28,7 +28,7 @@ jobs:
           test -n "$run"
           echo "Reusing the tested packages from run $run at $GITHUB_SHA"
           gh run download "$run" -n SilverBell-Windows -D packages
-          gh run download "$run" -n SilverBell-macOS -D packages
+          gh run download "$run" -n SilverBell-macOS-macos-26 -D packages
       - name: Verify both archives and publish only after remote digest checks
         env:
           GH_TOKEN: ${{ github.token }}
